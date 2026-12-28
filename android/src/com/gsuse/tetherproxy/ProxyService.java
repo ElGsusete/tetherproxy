@@ -42,7 +42,7 @@ public class ProxyService extends Service {
     private static final String TAG = "TetherProxy";
     private static final String CHANNEL_ID = "proxy_service";
     private static final int NOTIFICATION_ID = 1001;
-    private static final long TRAFFIC_WAKE_GRACE_MS = 8000L;
+    private static final long TRAFFIC_WAKE_GRACE_MS = 12000L;
 
     private static volatile boolean running = false;
     private static volatile int activePort = 8080;
@@ -53,13 +53,24 @@ public class ProxyService extends Service {
     private PowerManager.WakeLock trafficWakeLock;
     private ConnectivityManager connectivityManager;
     private boolean networkCallbackRegistered = false;
-    private int activeConnections = 0;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private final Runnable releaseWakeLockRunnable = new Runnable() {
         @Override
         public void run() {
             releaseTrafficWakeLock();
+        }
+    };
+
+    private final Runnable trafficRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) {
+                return;
+            }
+            handler.removeCallbacks(releaseWakeLockRunnable);
+            acquireTrafficWakeLock();
+            handler.postDelayed(releaseWakeLockRunnable, TRAFFIC_WAKE_GRACE_MS);
         }
     };
 
@@ -227,7 +238,6 @@ public class ProxyService extends Service {
 
         lastError = null;
         activePort = startPort;
-        activeConnections = 0;
         try {
             ProxyServer s = new ProxyServer("0.0.0.0", startPort, new ProxyServer.Listener() {
                 @Override
@@ -236,13 +246,9 @@ public class ProxyService extends Service {
                 }
 
                 @Override
-                public void onActiveConnectionsChanged(final int count) {
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            handleActiveConnections(count);
-                        }
-                    });
+                public void onTraffic() {
+                    handler.removeCallbacks(trafficRunnable);
+                    handler.post(trafficRunnable);
                 }
             });
             s.start();
@@ -271,9 +277,9 @@ public class ProxyService extends Service {
     public void onDestroy() {
         handler.removeCallbacks(refreshAddressesRunnable);
         handler.removeCallbacks(releaseWakeLockRunnable);
+        handler.removeCallbacks(trafficRunnable);
         unregisterNetworkCallback();
         running = false;
-        activeConnections = 0;
         activeAddresses = Collections.emptyList();
         if (server != null) {
             try {
@@ -289,9 +295,9 @@ public class ProxyService extends Service {
     private void stopProxyAndSelf() {
         handler.removeCallbacks(refreshAddressesRunnable);
         handler.removeCallbacks(releaseWakeLockRunnable);
+        handler.removeCallbacks(trafficRunnable);
         unregisterNetworkCallback();
         running = false;
-        activeConnections = 0;
         activeAddresses = Collections.emptyList();
         if (server != null) {
             try {
@@ -330,19 +336,6 @@ public class ProxyService extends Service {
         } catch (RuntimeException ignored) {
         }
         networkCallbackRegistered = false;
-    }
-
-    private void handleActiveConnections(int count) {
-        if (!running) {
-            return;
-        }
-        activeConnections = count;
-        handler.removeCallbacks(releaseWakeLockRunnable);
-        if (count > 0) {
-            acquireTrafficWakeLock();
-        } else {
-            handler.postDelayed(releaseWakeLockRunnable, TRAFFIC_WAKE_GRACE_MS);
-        }
     }
 
     private void acquireTrafficWakeLock() {

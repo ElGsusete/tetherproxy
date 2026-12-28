@@ -65,12 +65,13 @@ Toca la pastilla con la bandera arriba a la derecha. El idioma elegido se guarda
 
 <img src="docs/language-picker.png" width="280" alt="Selector de idioma">
 
-### Batería y calor (v1.2)
+### Batería y calor (v1.3)
 
 Pensado para sesiones largas con la pantalla bloqueada:
 
-- **Sin wake lock permanente**: la CPU duerme mientras no hay ningún cliente conectado.
-- **Wake lock bajo demanda**: solo se coge mientras hay una conexión activa y se suelta 8 segundos después de cerrarse la última.
+- **Wake lock por tráfico real**: la CPU duerme mientras no circulan bytes, aunque queden conexiones HTTPS/WebSocket abiertas sin actividad. El wake lock parcial se coge cuando hay datos y se suelta 12 segundos después del último byte; se vuelve a coger en cuanto llegan datos nuevos.
+- **Túneles idle cerrados**: las conexiones sin datos durante 10 minutos se cierran para liberar sockets e hilos.
+- **Límite de recursos**: como máximo 64 conexiones de cliente simultáneas; las demás reciben `503 Service Unavailable` y se cierran.
 - **Sin WifiLock de alto rendimiento**: no se fuerza la radio Wi-Fi a máxima potencia.
 - **Sin polling**: los cambios de IP/red se gestionan con callbacks de `ConnectivityManager`, sin temporizadores periódicos.
 - **Sin logs por petición** en release; la notificación solo se actualiza cuando algo cambia.
@@ -129,8 +130,9 @@ Variables opcionales para firmar con tu propia clave:
 
 - Emulador Android 15 (API 35): instalación, inicio/parada desde la app y desde la notificación, flujo de permisos, optimización de batería, puerto inválido, puerto personalizado, tráfico real HTTP/HTTPS/POST, descarga de 100 KB, peticiones en paralelo y errores 400/502.
 - Idiomas: English (por defecto), Español, Français, Deutsch y Português; cambio en caliente, persistencia tras cerrar la app y actualización del idioma de la notificación.
-- Consumo (v1.2, emulador API 35): sin wake lock `TetherProxy:traffic` en reposo con el proxy activo; wake lock retenido durante un túnel activo, aún retenido 2 s después de cerrar y liberado ~8 s después; HTTP/HTTPS funcionando con la pantalla apagada sin wake lock en reposo; al parar el servicio desaparecen notificación y locks; apagar/encender Wi-Fi actualiza la IP sin reiniciar el servicio.
-- Núcleo del proxy en JVM de escritorio.
+- Consumo (v1.3, emulador API 35): sin wake lock `TetherProxy:traffic` en reposo; con un túnel abierto sin datos el wake lock se coge al inicio, se libera a los 12 s aunque el túnel siga abierto y se vuelve a coger al llegar datos nuevos (comprobado con eco de ida y vuelta); se libera 12 s después del último tráfico; HTTP/HTTPS funcionando con la pantalla apagada y 0 locks en reposo; al parar el servicio desaparecen notificación y locks; apagar/encender Wi-Fi actualiza la IP sin reiniciar el servicio.
+- Límites e idle: la conexión 65 recibe `503 Service Unavailable`; al liberar un hueco entra la siguiente; los túneles idle se cierran por timeout (validado con un timeout corto en la JVM de escritorio).
+- Núcleo del proxy en JVM de escritorio: HTTP, HTTPS, POST, concurrencia, límite de conexiones y parada limpia.
 - No probado en un móvil físico, Doze real ni con operadores que restrinjan el hotspot.
 
 ## Licencia

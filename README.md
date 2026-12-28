@@ -65,12 +65,13 @@ Tap the flag pill in the top-right corner to open the language picker. The selec
 
 <img src="docs/language-picker.png" width="280" alt="Language picker">
 
-### Battery and heat (v1.2)
+### Battery and heat (v1.3)
 
 Designed for long sessions with the screen locked:
 
-- **No permanent wake lock**: the CPU sleeps while no client is connected.
-- **On-demand wake lock**: acquired only while there is an active connection and released 8 seconds after the last one closes.
+- **Traffic-driven wake lock**: the CPU sleeps while no bytes are moving, even if HTTPS/WebSocket connections stay open idle. The partial wake lock is acquired when data flows and released 12 seconds after the last byte; it is re-acquired as soon as new data arrives.
+- **Idle tunnels closed**: connections with no data for 10 minutes are closed to free sockets and threads.
+- **Resource limits**: at most 64 simultaneous client connections; extra clients get `503 Service Unavailable` and are closed.
 - **No high-performance Wi-Fi lock**: the Wi-Fi radio is not forced to stay at maximum performance.
 - **No polling**: IP/network changes are handled with `ConnectivityManager` callbacks instead of a periodic timer.
 - **No per-request logging** in release builds; notifications are only refreshed when something changes.
@@ -166,8 +167,9 @@ tetherproxy/
 
 - Android 15 emulator (API 35, Google APIs, x86_64): install, start/stop from the app and from the notification, notification permission flow, battery-optimization flow, invalid port, custom port, live HTTP/HTTPS/POST traffic, 100 KB download, parallel requests, 400/502 errors.
 - Languages: English (default), Spanish, French, German and Portuguese; switching at runtime, persistence after force-stop, and notification language update while running.
-- Power behaviour (v1.2, emulator API 35): no `TetherProxy:traffic` wake lock while idle with the proxy running; wake lock held during an active tunnel; still held 2 s after closing and released ~8 s later; HTTP/HTTPS worked with the screen turned off while no wake lock was held at idle; stopping the service removes the notification and all locks; Wi-Fi toggle while running refreshes the address without restarting the service.
-- Proxy core on desktop JVM: HTTP, HTTPS, POST, concurrency and clean shutdown.
+- Power behaviour (v1.3, emulator API 35): no `TetherProxy:traffic` wake lock while idle; with an open tunnel that sends no data the wake lock is acquired at first, released after 12 s while the tunnel stays open, and re-acquired when new data flows (verified with an echo round-trip); released 12 s after the last traffic; HTTP/HTTPS still worked with the screen off while idle locks stayed at 0; stopping the service removes notification and locks; Wi-Fi toggle while running refreshes the address without restarting the service.
+- Limits and idle handling: connection 65 gets `503 Service Unavailable`, closing a slot lets the next connection through; idle tunnels are closed by timeout (validated with a shorter timeout on the desktop JVM).
+- Proxy core on desktop JVM: HTTP, HTTPS, POST, concurrency, connection limit and clean shutdown.
 - Not tested on a physical phone, real Doze or with carriers that restrict hotspot/tethering.
 
 ## License

@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Proxy HTTP/HTTPS (CONNECT) en Java puro, sin dependencias de Android. */
@@ -26,29 +27,41 @@ public class ProxyServer {
     public interface Listener {
         void onLog(String message);
 
-        void onActiveConnectionsChanged(int count);
+        /** Called when bytes actually flow (throttled) so the service only holds a wake lock while busy. */
+        void onTraffic();
     }
 
     private static final int MAX_HEADER = 65536;
     private static final int BUFSIZE = 65536;
+    private static final int MAX_CONCURRENT_CONNECTIONS = 64;
+    private static final int DEFAULT_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+    private static final long TRAFFIC_NOTIFY_INTERVAL_NS = 500_000_000L;
 
     private final String bindHost;
     private final int port;
     private final Listener listener;
+    private final int idleTimeoutMs;
     private final AtomicBoolean running = new AtomicBoolean(false);
-    private final java.util.concurrent.atomic.AtomicInteger activeConnections =
-            new java.util.concurrent.atomic.AtomicInteger(0);
+    private final Semaphore connectionSlots = new Semaphore(MAX_CONCURRENT_CONNECTIONS);
     private final Set<Socket> activeClients =
             Collections.newSetFromMap(new ConcurrentHashMap<Socket, Boolean>());
+    private final Object trafficLock = new Object();
+    private long lastTrafficNotifyNs = 0L;
+    private boolean trafficNotified = false;
 
     private ServerSocket serverSocket;
     private Thread acceptThread;
     private ExecutorService workers;
 
     public ProxyServer(String bindHost, int port, Listener listener) {
+        this(bindHost, port, listener, DEFAULT_IDLE_TIMEOUT_MS);
+    }
+
+    public ProxyServer(String bindHost, int port, Listener listener, int idleTimeoutMs) {
         this.bindHost = bindHost;
         this.port = port;
         this.listener = listener;
+        this.idleTimeoutMs = idleTimeoutMs > 0 ? idleTimeoutMs : DEFAULT_IDLE_TIMEOUT_MS;
     }
 
     public int getPort() {
@@ -129,20 +142,25 @@ public class ProxyServer {
                 closeQuietly(client);
                 break;
             }
+            if (!connectionSlots.tryAcquire()) {
+                rejectOverloaded(client);
+                continue;
+            }
             activeClients.add(client);
             ExecutorService w = workers;
             if (w == null) {
                 activeClients.remove(client);
+                connectionSlots.release();
                 closeQuietly(client);
                 break;
             }
-            notifyActiveConnections(activeConnections.incrementAndGet());
+            notifyTraffic();
             try {
                 w.execute(() -> handleClient(client));
             } catch (RuntimeException rejected) {
                 activeClients.remove(client);
+                connectionSlots.release();
                 closeQuietly(client);
-                notifyActiveConnections(Math.max(0, activeConnections.decrementAndGet()));
             }
         }
     }
@@ -212,7 +230,7 @@ public class ProxyServer {
         } finally {
             activeClients.remove(client);
             closeQuietly(client);
-            notifyActiveConnections(Math.max(0, activeConnections.decrementAndGet()));
+            connectionSlots.release();
         }
     }
 
@@ -245,6 +263,7 @@ public class ProxyServer {
             out.flush();
             log(peer + " CONNECT " + host + ":" + port + " OK");
             if (rest.length > 0) {
+                notifyTraffic();
                 OutputStream uout = upstream.getOutputStream();
                 uout.write(rest);
                 uout.flush();
@@ -332,6 +351,7 @@ public class ProxyServer {
             OutputStream uout = upstream.getOutputStream();
             uout.write(sb.toString().getBytes(StandardCharsets.ISO_8859_1));
             if (rest.length > 0) {
+                notifyTraffic();
                 uout.write(rest);
             }
             uout.flush();
@@ -353,13 +373,15 @@ public class ProxyServer {
         }
     }
 
-    private static void pipe(Socket src, Socket dst) {
+    private void pipe(Socket src, Socket dst) {
         try {
+            src.setSoTimeout(idleTimeoutMs);
             InputStream in = src.getInputStream();
             OutputStream out = dst.getOutputStream();
             byte[] buf = new byte[BUFSIZE];
             int n;
             while ((n = in.read(buf)) != -1) {
+                notifyTraffic();
                 out.write(buf, 0, n);
                 out.flush();
             }
@@ -369,6 +391,17 @@ public class ProxyServer {
                 dst.shutdownOutput();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    private static void rejectOverloaded(Socket client) {
+        try {
+            client.setSoTimeout(1000);
+            OutputStream out = client.getOutputStream();
+            sendError(out, 503, "Service Unavailable");
+        } catch (IOException ignored) {
+        } finally {
+            closeQuietly(client);
         }
     }
 
@@ -585,11 +618,25 @@ public class ProxyServer {
         }
     }
 
-    private void notifyActiveConnections(int count) {
+    private void notifyTraffic() {
+        boolean notify;
+        synchronized (trafficLock) {
+            long now = System.nanoTime();
+            if (!trafficNotified || now - lastTrafficNotifyNs >= TRAFFIC_NOTIFY_INTERVAL_NS) {
+                trafficNotified = true;
+                lastTrafficNotifyNs = now;
+                notify = true;
+            } else {
+                notify = false;
+            }
+        }
+        if (!notify) {
+            return;
+        }
         Listener l = listener;
         if (l != null) {
             try {
-                l.onActiveConnectionsChanged(count);
+                l.onTraffic();
             } catch (RuntimeException ignored) {
             }
         }
