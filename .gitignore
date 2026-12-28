@@ -1,0 +1,17 @@
+# Salida local de compilación y claves
+build-local/
+*.jks
+*.keystore
+*.class
+*.dex
+*.idsig
+
+# Python
+__pycache__/
+*.pyc
+
+# Android / IDE (no se usa Gradle, pero por si acaso)
+.gradle/
+local.properties
+.idea/
+*.iml

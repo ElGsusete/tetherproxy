@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="150" viewBox="0 0 680 150" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="680" height="150" rx="18" fill="#F4F5F9"/>
+  <rect x="24" y="40" width="170" height="70" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="109" y="70" text-anchor="middle" font-size="15" font-weight="700" fill="#0F172A">Portátil</text>
+  <text x="109" y="91" text-anchor="middle" font-size="12" fill="#64748B">HTTP_PROXY / HTTPS_PROXY</text>
+
+  <rect x="255" y="32" width="170" height="86" rx="18" fill="#2563EB"/>
+  <text x="340" y="68" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">Puente</text>
+  <text x="340" y="90" text-anchor="middle" font-size="12" fill="#DBEAFE">móvil o PC · :8080</text>
+
+  <rect x="486" y="40" width="170" height="70" rx="16" fill="#0F172A"/>
+  <text x="571" y="70" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">Internet</text>
+  <text x="571" y="91" text-anchor="middle" font-size="12" fill="#94A3B8">destino final</text>
+
+  <path d="M198 75 H245" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/>
+  <path d="M245 75 l-9 -6 v12 z" fill="#2563EB"/>
+  <path d="M430 75 H477" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/>
+  <path d="M477 75 l-9 -6 v12 z" fill="#2563EB"/>
+</svg>
