@@ -25,6 +25,8 @@ public class ProxyServer {
 
     public interface Listener {
         void onLog(String message);
+
+        void onActiveConnectionsChanged(int count);
     }
 
     private static final int MAX_HEADER = 65536;
@@ -34,6 +36,8 @@ public class ProxyServer {
     private final int port;
     private final Listener listener;
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicInteger activeConnections =
+            new java.util.concurrent.atomic.AtomicInteger(0);
     private final Set<Socket> activeClients =
             Collections.newSetFromMap(new ConcurrentHashMap<Socket, Boolean>());
 
@@ -132,11 +136,13 @@ public class ProxyServer {
                 closeQuietly(client);
                 break;
             }
+            notifyActiveConnections(activeConnections.incrementAndGet());
             try {
                 w.execute(() -> handleClient(client));
             } catch (RuntimeException rejected) {
                 activeClients.remove(client);
                 closeQuietly(client);
+                notifyActiveConnections(Math.max(0, activeConnections.decrementAndGet()));
             }
         }
     }
@@ -206,6 +212,7 @@ public class ProxyServer {
         } finally {
             activeClients.remove(client);
             closeQuietly(client);
+            notifyActiveConnections(Math.max(0, activeConnections.decrementAndGet()));
         }
     }
 
@@ -573,6 +580,16 @@ public class ProxyServer {
         if (l != null) {
             try {
                 l.onLog(message);
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private void notifyActiveConnections(int count) {
+        Listener l = listener;
+        if (l != null) {
+            try {
+                l.onActiveConnectionsChanged(count);
             } catch (RuntimeException ignored) {
             }
         }

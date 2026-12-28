@@ -32,36 +32,49 @@ Requisitos: Android 8.0 o superior (API 26+). La APK publicada está firmada con
 2. Ábrela y permite instalar desde esa app si Android lo pide.
 3. Abre **TetherProxy**.
 
-### Uso con el hotspot del móvil
+### Uso desde el portátil (misma Wi-Fi o hotspot)
 
-1. Activa los datos móviles y el **punto de acceso Wi-Fi (hotspot)**.
-2. Conecta el portátil a ese hotspot.
-3. En TetherProxy pulsa **Activar proxy**. Acepta las notificaciones para ver el aviso permanente.
-4. Pulsa **Quitar ahorro de batería** y permite que la app se ejecute siempre en segundo plano.
-5. Copia el bloque que aparece en **EN EL PORTÁTIL**. Ejemplo típico:
+**Opción A — misma red Wi-Fi (recomendada: sin hotspot, menos batería y calor).** Conecta móvil y portátil a la misma Wi-Fi de confianza. El router debe permitir la comunicación entre dispositivos (sin aislamiento de clientes).
+
+**Opción B — hotspot del móvil.** Activa los datos móviles y el hotspot, y conecta el portátil a él.
+
+Después:
+
+1. En TetherProxy pulsa **Activar proxy**. Acepta las notificaciones para ver el aviso permanente.
+2. Pulsa **Quitar ahorro de batería** y permite que la app se ejecute siempre en segundo plano. Así Android no corta el proxy con la pantalla bloqueada.
+3. Copia el bloque que aparece en **EN EL PORTÁTIL**. Ejemplo típico:
    ```bat
-   HTTP_PROXY=http://192.168.43.1:8080
-   HTTPS_PROXY=http://192.168.43.1:8080
+   HTTP_PROXY=http://192.168.1.50:8080
+   HTTPS_PROXY=http://192.168.1.50:8080
    NO_PROXY=localhost,127.0.0.1
    ```
-   La IP puede variar; usa siempre la que muestre la app.
-6. En el portátil, edita `TetherProxy Laptop.cmd` con esa IP y ejecútalo:
+   La IP depende de tu red (la IP Wi-Fi del móvil; en muchos hotspots es `192.168.43.1`). Usa siempre la que muestre la app.
+4. En el portátil, edita `TetherProxy Laptop.cmd` con esa IP y ejecútalo:
    ```bat
    @echo off
-   set "HTTP_PROXY=http://192.168.43.1:8080"
-   set "HTTPS_PROXY=http://192.168.43.1:8080"
+   set "HTTP_PROXY=http://192.168.1.50:8080"
+   set "HTTPS_PROXY=http://192.168.1.50:8080"
    set "NO_PROXY=localhost,127.0.0.1"
    opencode
    ```
-7. Para parar, pulsa **Detener proxy** en la app o **Detener** en la notificación.
-
-También funciona con móvil y portátil en la misma Wi-Fi: usa la IP local que muestre la app.
+5. Para parar, pulsa **Detener proxy** en la app o **Detener** en la notificación.
 
 ### Selector de idioma
 
 Toca la pastilla con la bandera arriba a la derecha. El idioma elegido se guarda y también actualiza la notificación activa.
 
 <img src="docs/language-picker.png" width="280" alt="Selector de idioma">
+
+### Batería y calor (v1.2)
+
+Pensado para sesiones largas con la pantalla bloqueada:
+
+- **Sin wake lock permanente**: la CPU duerme mientras no hay ningún cliente conectado.
+- **Wake lock bajo demanda**: solo se coge mientras hay una conexión activa y se suelta 8 segundos después de cerrarse la última.
+- **Sin WifiLock de alto rendimiento**: no se fuerza la radio Wi-Fi a máxima potencia.
+- **Sin polling**: los cambios de IP/red se gestionan con callbacks de `ConnectivityManager`, sin temporizadores periódicos.
+- **Sin logs por petición** en release; la notificación solo se actualiza cuando algo cambia.
+- Usar la **misma red Wi-Fi** evita por completo el consumo del punto de acceso hotspot. Lo que queda es el consumo normal de Wi-Fi/datos en reposo más el tráfico; el proceso del proxy está prácticamente inactivo.
 
 ## PC (Python)
 
@@ -116,8 +129,9 @@ Variables opcionales para firmar con tu propia clave:
 
 - Emulador Android 15 (API 35): instalación, inicio/parada desde la app y desde la notificación, flujo de permisos, optimización de batería, puerto inválido, puerto personalizado, tráfico real HTTP/HTTPS/POST, descarga de 100 KB, peticiones en paralelo y errores 400/502.
 - Idiomas: English (por defecto), Español, Français, Deutsch y Português; cambio en caliente, persistencia tras cerrar la app y actualización del idioma de la notificación.
+- Consumo (v1.2, emulador API 35): sin wake lock `TetherProxy:traffic` en reposo con el proxy activo; wake lock retenido durante un túnel activo, aún retenido 2 s después de cerrar y liberado ~8 s después; HTTP/HTTPS funcionando con la pantalla apagada sin wake lock en reposo; al parar el servicio desaparecen notificación y locks; apagar/encender Wi-Fi actualiza la IP sin reiniciar el servicio.
 - Núcleo del proxy en JVM de escritorio.
-- No probado en un móvil físico ni con operadores que restrinjan el hotspot.
+- No probado en un móvil físico, Doze real ni con operadores que restrinjan el hotspot.
 
 ## Licencia
 

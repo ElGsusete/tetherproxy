@@ -10,7 +10,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.drawable.Icon;
-import android.net.wifi.WifiManager;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -37,9 +39,10 @@ public class ProxyService extends Service {
     public static final String PREFS = "tetherproxy_prefs";
     public static final String PREF_PORT = "port";
 
-    private static final String TAG = "Puente";
+    private static final String TAG = "TetherProxy";
     private static final String CHANNEL_ID = "proxy_service";
     private static final int NOTIFICATION_ID = 1001;
+    private static final long TRAFFIC_WAKE_GRACE_MS = 8000L;
 
     private static volatile boolean running = false;
     private static volatile int activePort = 8080;
@@ -47,11 +50,20 @@ public class ProxyService extends Service {
     private static volatile String lastError = null;
 
     private ProxyServer server;
-    private PowerManager.WakeLock wakeLock;
-    private WifiManager.WifiLock wifiLock;
+    private PowerManager.WakeLock trafficWakeLock;
+    private ConnectivityManager connectivityManager;
+    private boolean networkCallbackRegistered = false;
+    private int activeConnections = 0;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private final Runnable addressRefresher = new Runnable() {
+    private final Runnable releaseWakeLockRunnable = new Runnable() {
+        @Override
+        public void run() {
+            releaseTrafficWakeLock();
+        }
+    };
+
+    private final Runnable refreshAddressesRunnable = new Runnable() {
         @Override
         public void run() {
             if (!running) {
@@ -65,11 +77,28 @@ public class ProxyService extends Service {
                     notifyStateChanged();
                 }
             } catch (RuntimeException e) {
-                Log.w(TAG, "No se pudieron refrescar las IPs: " + e.getMessage());
+                Log.w(TAG, "Could not refresh IP addresses", e);
             }
-            handler.postDelayed(this, 2500);
         }
     };
+
+    private final ConnectivityManager.NetworkCallback networkCallback =
+            new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    handler.post(refreshAddressesRunnable);
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    handler.post(refreshAddressesRunnable);
+                }
+
+                @Override
+                public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {
+                    handler.post(refreshAddressesRunnable);
+                }
+            };
 
     public static boolean isRunning() {
         return running;
@@ -196,30 +225,40 @@ public class ProxyService extends Service {
                 lc.getString(R.string.notif_starting_title),
                 lc.getString(R.string.notif_starting_text), null));
 
-        acquireLocks();
         lastError = null;
         activePort = startPort;
+        activeConnections = 0;
         try {
             ProxyServer s = new ProxyServer("0.0.0.0", startPort, new ProxyServer.Listener() {
                 @Override
                 public void onLog(String message) {
-                    Log.i(TAG, message);
+                    // No per-request logging in release: less I/O and CPU while idle.
+                }
+
+                @Override
+                public void onActiveConnectionsChanged(final int count) {
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            handleActiveConnections(count);
+                        }
+                    });
                 }
             });
             s.start();
             server = s;
             running = true;
             activeAddresses = getLocalIpv4Addresses();
-            handler.removeCallbacks(addressRefresher);
-            handler.postDelayed(addressRefresher, 2500);
+            registerNetworkCallback();
             updateNotification();
             notifyStateChanged();
         } catch (Exception e) {
-            Log.e(TAG, "No se pudo iniciar el proxy", e);
+            Log.e(TAG, "Could not start the proxy", e);
             running = false;
             activeAddresses = Collections.emptyList();
             lastError = LocaleHelper.wrap(this).getString(R.string.error_port_busy, startPort);
-            releaseLocks();
+            unregisterNetworkCallback();
+            releaseTrafficWakeLock();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             notifyStateChanged();
@@ -230,8 +269,11 @@ public class ProxyService extends Service {
 
     @Override
     public void onDestroy() {
-        handler.removeCallbacks(addressRefresher);
+        handler.removeCallbacks(refreshAddressesRunnable);
+        handler.removeCallbacks(releaseWakeLockRunnable);
+        unregisterNetworkCallback();
         running = false;
+        activeConnections = 0;
         activeAddresses = Collections.emptyList();
         if (server != null) {
             try {
@@ -240,13 +282,16 @@ public class ProxyService extends Service {
             }
             server = null;
         }
-        releaseLocks();
+        releaseTrafficWakeLock();
         super.onDestroy();
     }
 
     private void stopProxyAndSelf() {
-        handler.removeCallbacks(addressRefresher);
+        handler.removeCallbacks(refreshAddressesRunnable);
+        handler.removeCallbacks(releaseWakeLockRunnable);
+        unregisterNetworkCallback();
         running = false;
+        activeConnections = 0;
         activeAddresses = Collections.emptyList();
         if (server != null) {
             try {
@@ -255,10 +300,76 @@ public class ProxyService extends Service {
             }
             server = null;
         }
-        releaseLocks();
+        releaseTrafficWakeLock();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         notifyStateChanged();
+    }
+
+    private void registerNetworkCallback() {
+        if (networkCallbackRegistered) {
+            return;
+        }
+        try {
+            connectivityManager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (connectivityManager != null) {
+                connectivityManager.registerDefaultNetworkCallback(networkCallback);
+                networkCallbackRegistered = true;
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not register network callback", e);
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        if (!networkCallbackRegistered || connectivityManager == null) {
+            return;
+        }
+        try {
+            connectivityManager.unregisterNetworkCallback(networkCallback);
+        } catch (RuntimeException ignored) {
+        }
+        networkCallbackRegistered = false;
+    }
+
+    private void handleActiveConnections(int count) {
+        if (!running) {
+            return;
+        }
+        activeConnections = count;
+        handler.removeCallbacks(releaseWakeLockRunnable);
+        if (count > 0) {
+            acquireTrafficWakeLock();
+        } else {
+            handler.postDelayed(releaseWakeLockRunnable, TRAFFIC_WAKE_GRACE_MS);
+        }
+    }
+
+    private void acquireTrafficWakeLock() {
+        try {
+            if (trafficWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                if (pm == null) {
+                    return;
+                }
+                trafficWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TetherProxy:traffic");
+                trafficWakeLock.setReferenceCounted(false);
+            }
+            if (!trafficWakeLock.isHeld()) {
+                trafficWakeLock.acquire();
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not acquire traffic wake lock", e);
+        }
+    }
+
+    private void releaseTrafficWakeLock() {
+        try {
+            if (trafficWakeLock != null && trafficWakeLock.isHeld()) {
+                trafficWakeLock.release();
+            }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private void notifyStateChanged() {
@@ -266,46 +377,6 @@ public class ProxyService extends Service {
             sendBroadcast(new Intent(ACTION_STATE_CHANGED).setPackage(getPackageName()));
         } catch (RuntimeException ignored) {
         }
-    }
-
-    private void acquireLocks() {
-        try {
-            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (pm != null && wakeLock == null) {
-                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Puente:proxy");
-                wakeLock.setReferenceCounted(false);
-                wakeLock.acquire();
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "WakeLock no disponible: " + e.getMessage());
-        }
-        try {
-            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            if (wm != null && wifiLock == null) {
-                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Puente:wifi");
-                wifiLock.setReferenceCounted(false);
-                wifiLock.acquire();
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "WifiLock no disponible: " + e.getMessage());
-        }
-    }
-
-    private void releaseLocks() {
-        try {
-            if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
-            }
-        } catch (Exception ignored) {
-        }
-        wakeLock = null;
-        try {
-            if (wifiLock != null && wifiLock.isHeld()) {
-                wifiLock.release();
-            }
-        } catch (Exception ignored) {
-        }
-        wifiLock = null;
     }
 
     private void startForegroundCompat(Notification notification) {

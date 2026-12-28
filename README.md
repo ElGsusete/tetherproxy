@@ -32,36 +32,49 @@ Requirements: Android 8.0+ (API 26+). The published APK is signed with a local d
 2. Open it and allow installing from that app if Android asks.
 3. Open **TetherProxy**.
 
-### Use it with your phone's hotspot
+### Use it from your laptop (same Wi-Fi or hotspot)
 
-1. Turn on mobile data and the phone's **Wi-Fi hotspot**.
-2. Connect the laptop to that hotspot.
-3. In TetherProxy tap **Start proxy**. Allow notifications so the persistent status is visible.
-4. Tap **Remove battery limits** and allow the app to run in the background. This prevents Android from cutting the proxy when the screen is off.
-5. Copy the block shown under **ON YOUR LAPTOP**, for example:
+**Option A — same Wi-Fi network (recommended: no hotspot, less battery and heat).** Connect the phone and the laptop to the same trusted Wi-Fi. Your router must allow devices to talk to each other (client isolation off).
+
+**Option B — phone hotspot.** Turn on mobile data and the phone's Wi-Fi hotspot, then connect the laptop to it.
+
+Then:
+
+1. In TetherProxy tap **Start proxy**. Allow notifications so the persistent status is visible.
+2. Tap **Remove battery limits** and allow the app to run in the background. This prevents Android from cutting the proxy when the screen is locked.
+3. Copy the block shown under **ON YOUR LAPTOP**, for example:
    ```bat
-   HTTP_PROXY=http://192.168.43.1:8080
-   HTTPS_PROXY=http://192.168.43.1:8080
+   HTTP_PROXY=http://192.168.1.50:8080
+   HTTPS_PROXY=http://192.168.1.50:8080
    NO_PROXY=localhost,127.0.0.1
    ```
-   The IP depends on your phone and network; always use the one shown in the app.
-6. On the laptop, edit `TetherProxy Laptop.cmd` with that IP and run it:
+   The IP depends on your network (the phone's Wi-Fi IP, `192.168.43.1` on many hotspots); always use the one shown in the app.
+4. On the laptop, edit `TetherProxy Laptop.cmd` with that IP and run it:
    ```bat
    @echo off
-   set "HTTP_PROXY=http://192.168.43.1:8080"
-   set "HTTPS_PROXY=http://192.168.43.1:8080"
+   set "HTTP_PROXY=http://192.168.1.50:8080"
+   set "HTTPS_PROXY=http://192.168.1.50:8080"
    set "NO_PROXY=localhost,127.0.0.1"
    opencode
    ```
-7. To stop, tap **Stop proxy** in the app or **Stop** in the notification.
-
-It also works with phone and laptop on the same Wi-Fi network: use the local IP shown in the app (usually the `wlan0` one).
+5. To stop, tap **Stop proxy** in the app or **Stop** in the notification.
 
 ### Language selector
 
 Tap the flag pill in the top-right corner to open the language picker. The selected language is saved and also updates the running notification.
 
 <img src="docs/language-picker.png" width="280" alt="Language picker">
+
+### Battery and heat (v1.2)
+
+Designed for long sessions with the screen locked:
+
+- **No permanent wake lock**: the CPU sleeps while no client is connected.
+- **On-demand wake lock**: acquired only while there is an active connection and released 8 seconds after the last one closes.
+- **No high-performance Wi-Fi lock**: the Wi-Fi radio is not forced to stay at maximum performance.
+- **No polling**: IP/network changes are handled with `ConnectivityManager` callbacks instead of a periodic timer.
+- **No per-request logging** in release builds; notifications are only refreshed when something changes.
+- Using the **same Wi-Fi network** avoids the hotspot access-point power draw entirely. The remaining consumption is the normal Wi-Fi/mobile standby plus the traffic itself; the proxy process is almost idle.
 
 ## PC (Python)
 
@@ -153,8 +166,9 @@ tetherproxy/
 
 - Android 15 emulator (API 35, Google APIs, x86_64): install, start/stop from the app and from the notification, notification permission flow, battery-optimization flow, invalid port, custom port, live HTTP/HTTPS/POST traffic, 100 KB download, parallel requests, 400/502 errors.
 - Languages: English (default), Spanish, French, German and Portuguese; switching at runtime, persistence after force-stop, and notification language update while running.
+- Power behaviour (v1.2, emulator API 35): no `TetherProxy:traffic` wake lock while idle with the proxy running; wake lock held during an active tunnel; still held 2 s after closing and released ~8 s later; HTTP/HTTPS worked with the screen turned off while no wake lock was held at idle; stopping the service removes the notification and all locks; Wi-Fi toggle while running refreshes the address without restarting the service.
 - Proxy core on desktop JVM: HTTP, HTTPS, POST, concurrency and clean shutdown.
-- Not tested on a physical phone or with carriers that restrict hotspot/tethering.
+- Not tested on a physical phone, real Doze or with carriers that restrict hotspot/tethering.
 
 ## License
 
