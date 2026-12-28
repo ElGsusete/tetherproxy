@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TetherProxy</string>
+    <string name="overline">PROXY LOCAL</string>
+    <string name="subtitle">Compartilhe a conexão deste celular com o seu notebook.</string>
+    <string name="language_title">Idioma</string>
+    <string name="language_subtitle">Escolha o idioma do aplicativo</string>
+    <string name="language_button_desc">Alterar idioma</string>
+
+    <string name="status_stopped">Proxy parado</string>
+    <string name="status_active">Proxy ativo</string>
+    <string name="pill_stopped">PARADO</string>
+    <string name="pill_active">ATIVO</string>
+    <string name="status_detail_stopped">Toque em Iniciar proxy para começar.</string>
+    <string name="status_detail_active">Ouvindo na porta %1$d. Você pode fechar esta tela: ele continua em segundo plano.</string>
+
+    <string name="port_title">Porta de escuta</string>
+    <string name="port_hint">Entre 1024 e 65535</string>
+    <string name="btn_start">Iniciar proxy</string>
+    <string name="btn_stop">Parar proxy</string>
+
+    <string name="config_title">NO SEU NOTEBOOK</string>
+    <string name="config_placeholder">Inicie o proxy para ver o endereço.</string>
+    <string name="config_no_network">Sem rede local.\nAtive o hotspot ou conecte-se ao Wi-Fi.</string>
+    <string name="config_caption">Cole no TetherProxy Laptop.cmd ou nas configurações de proxy do seu notebook.</string>
+
+    <string name="battery_optimized">Remover limites de bateria</string>
+    <string name="battery_unrestricted">Bateria sem restrições</string>
+    <string name="battery_note">Recomendado para que o Android não corte o proxy com a tela desligada.</string>
+    <string name="footer">HTTP e HTTPS (CONNECT) · Sem anúncios · Sem root</string>
+
+    <string name="toast_invalid_port">Porta inválida (1024–65535)</string>
+    <string name="toast_battery_already">A bateria já está sem restrições</string>
+    <string name="toast_battery_fallback">Configurações &gt; Bateria &gt; TetherProxy &gt; Sem restrições</string>
+
+    <string name="error_port_busy">Não foi possível abrir a porta %1$d. Ela pode estar em uso por outro app.</string>
+    <string name="notif_channel_name">Proxy local</string>
+    <string name="notif_channel_desc">Status do proxy HTTP/HTTPS local</string>
+    <string name="notif_starting_title">Iniciando proxy…</string>
+    <string name="notif_starting_text">Preparando o servidor local</string>
+    <string name="notif_active_title">TetherProxy ativo</string>
+    <string name="notif_no_network">Porta %1$d · sem rede local</string>
+    <string name="notif_no_network_big">Conecte o celular ao Wi-Fi ou ative o hotspot.</string>
+    <string name="notif_stop">Parar</string>
+</resources>

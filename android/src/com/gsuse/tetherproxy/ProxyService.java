@@ -1,10 +1,11 @@
-package com.gsuse.puente;
+package com.gsuse.tetherproxy;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
@@ -29,11 +30,11 @@ import java.util.Locale;
 
 public class ProxyService extends Service {
 
-    public static final String ACTION_START = "com.gsuse.puente.action.START";
-    public static final String ACTION_STOP = "com.gsuse.puente.action.STOP";
-    public static final String ACTION_STATE_CHANGED = "com.gsuse.puente.action.STATE_CHANGED";
+    public static final String ACTION_START = "com.gsuse.tetherproxy.action.START";
+    public static final String ACTION_STOP = "com.gsuse.tetherproxy.action.STOP";
+    public static final String ACTION_STATE_CHANGED = "com.gsuse.tetherproxy.action.STATE_CHANGED";
     public static final String EXTRA_PORT = "port";
-    public static final String PREFS = "proxy_prefs";
+    public static final String PREFS = "tetherproxy_prefs";
     public static final String PREF_PORT = "port";
 
     private static final String TAG = "Puente";
@@ -154,6 +155,11 @@ public class ProxyService extends Service {
     }
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
+    }
+
+    @Override
     public IBinder onBind(Intent intent) {
         return null;
     }
@@ -185,8 +191,10 @@ public class ProxyService extends Service {
 
         final int startPort = port;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(PREF_PORT, startPort).apply();
+        Context lc = LocaleHelper.wrap(this);
         startForegroundCompat(buildNotification(
-                "Iniciando proxy…", "Preparando el servidor local", null));
+                lc.getString(R.string.notif_starting_title),
+                lc.getString(R.string.notif_starting_text), null));
 
         acquireLocks();
         lastError = null;
@@ -210,8 +218,7 @@ public class ProxyService extends Service {
             Log.e(TAG, "No se pudo iniciar el proxy", e);
             running = false;
             activeAddresses = Collections.emptyList();
-            lastError = "No se pudo abrir el puerto " + startPort
-                    + ". Puede estar ocupado por otra app.";
+            lastError = LocaleHelper.wrap(this).getString(R.string.error_port_busy, startPort);
             releaseLocks();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
@@ -313,12 +320,13 @@ public class ProxyService extends Service {
         if (!running) {
             return;
         }
+        Context lc = LocaleHelper.wrap(this);
         List<String> addrs = activeAddresses;
         String text;
         String big;
         if (addrs.isEmpty()) {
-            text = "Puerto " + activePort + " · sin red local";
-            big = "Conecta el móvil a una Wi-Fi o activa el hotspot.";
+            text = lc.getString(R.string.notif_no_network, activePort);
+            big = lc.getString(R.string.notif_no_network_big);
         } else {
             StringBuilder details = new StringBuilder();
             for (int i = 0; i < addrs.size(); i++) {
@@ -332,15 +340,16 @@ public class ProxyService extends Service {
             text = "http://" + addrs.get(0) + ":" + activePort;
             big = details.toString();
         }
-        startForegroundCompat(buildNotification("Puente activo", text, big));
+        startForegroundCompat(buildNotification(lc.getString(R.string.notif_active_title), text, big));
     }
 
     private Notification buildNotification(String title, String text, String bigText) {
+        Context lc = LocaleHelper.wrap(this);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
+        if (nm != null) {
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Proxy local", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Estado del proxy HTTP/HTTPS local");
+                    CHANNEL_ID, lc.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription(lc.getString(R.string.notif_channel_desc));
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
@@ -365,7 +374,7 @@ public class ProxyService extends Service {
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .addAction(new Notification.Action.Builder(
                         Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-                        "Detener", stopPI).build());
+                        lc.getString(R.string.notif_stop), stopPI).build());
         return b.build();
     }
 }

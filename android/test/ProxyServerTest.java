@@ -1,4 +1,4 @@
-import com.gsuse.puente.ProxyServer;
+import com.gsuse.tetherproxy.ProxyServer;
 
 public class ProxyServerTest {
     public static void main(String[] args) throws Exception {

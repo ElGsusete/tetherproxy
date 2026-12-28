@@ -1,4 +1,4 @@
-package com.gsuse.puente;
+package com.gsuse.tetherproxy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

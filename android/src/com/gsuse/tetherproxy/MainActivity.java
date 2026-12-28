@@ -1,13 +1,16 @@
-package com.gsuse.puente;
+package com.gsuse.tetherproxy;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,16 +19,30 @@ import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
     private static final int REQ_NOTIFICATIONS = 10;
+    private static final String[] LANG_CODES = {"en", "es", "fr", "de", "pt"};
+    private static final String[] LANG_FLAGS = {
+            "\uD83C\uDDEC\uD83C\uDDE7",
+            "\uD83C\uDDEA\uD83C\uDDF8",
+            "\uD83C\uDDEB\uD83C\uDDF7",
+            "\uD83C\uDDE9\uD83C\uDDEA",
+            "\uD83C\uDDF5\uD83C\uDDF9"
+    };
+    private static final String[] LANG_NAMES = {"English", "Español", "Français", "Deutsch", "Português"};
 
     private EditText portEdit;
     private View statusDot;
@@ -35,6 +52,7 @@ public class MainActivity extends Activity {
     private TextView toggleButton;
     private TextView configText;
     private TextView batteryButton;
+    private TextView languageButton;
     private SharedPreferences prefs;
     private boolean receiverRegistered = false;
     private int pendingStartPort = -1;
@@ -45,6 +63,11 @@ public class MainActivity extends Activity {
             refreshUi();
         }
     };
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,6 +87,16 @@ public class MainActivity extends Activity {
         toggleButton = findViewById(R.id.toggleButton);
         configText = findViewById(R.id.configText);
         batteryButton = findViewById(R.id.batteryButton);
+        languageButton = findViewById(R.id.languageButton);
+
+        String currentLang = LocaleHelper.getLang(this);
+        languageButton.setText(flagFor(currentLang) + " " + currentLang.toUpperCase(Locale.ROOT) + " ▾");
+        languageButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showLanguageDialog();
+            }
+        });
 
         portEdit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
         portEdit.setText(String.valueOf(prefs.getInt(ProxyService.PREF_PORT, 8080)));
@@ -126,6 +159,82 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    private void showLanguageDialog() {
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_language);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.dimAmount = 0.45f;
+            lp.gravity = Gravity.CENTER;
+            window.setAttributes(lp);
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
+        }
+
+        final String current = LocaleHelper.getLang(this);
+        dialog.findViewById(R.id.langClose).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+
+        LinearLayout list = dialog.findViewById(R.id.langList);
+        for (int i = 0; i < LANG_CODES.length; i++) {
+            final String code = LANG_CODES[i];
+            View row = getLayoutInflater().inflate(R.layout.item_language, list, false);
+            ((TextView) row.findViewById(R.id.langFlag)).setText(LANG_FLAGS[i]);
+            ((TextView) row.findViewById(R.id.langName)).setText(LANG_NAMES[i]);
+            boolean selected = code.equals(current);
+            row.findViewById(R.id.langCheck).setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+            if (selected) {
+                row.setBackgroundResource(R.drawable.bg_lang_row_selected);
+            }
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                    selectLanguage(code);
+                }
+            });
+            list.addView(row);
+        }
+
+        dialog.show();
+        Window shown = dialog.getWindow();
+        if (shown != null) {
+            float density = getResources().getDisplayMetrics().density;
+            int screenWidth = getResources().getDisplayMetrics().widthPixels;
+            int width = Math.min(screenWidth - (int) (40 * density), (int) (420 * density));
+            shown.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+            shown.setGravity(Gravity.CENTER);
+        }
+    }
+
+    private static String flagFor(String code) {
+        for (int i = 0; i < LANG_CODES.length; i++) {
+            if (LANG_CODES[i].equals(code)) {
+                return LANG_FLAGS[i];
+            }
+        }
+        return LANG_FLAGS[0];
+    }
+
+    private void selectLanguage(String code) {
+        if (code.equals(LocaleHelper.getLang(this))) {
+            return;
+        }
+        prefs.edit().putString(LocaleHelper.PREF_LANG, code).apply();
+        if (ProxyService.isRunning()) {
+            startService(new Intent(this, ProxyService.class).setAction(ProxyService.ACTION_START));
+        }
+        recreate();
+    }
+
     private int parsePort() {
         String s = portEdit.getText().toString().trim();
         if (s.isEmpty()) {
@@ -146,7 +255,7 @@ public class MainActivity extends Activity {
         }
         int port = parsePort();
         if (port < 0) {
-            Toast.makeText(this, "Puerto no válido (1024–65535)", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_invalid_port, Toast.LENGTH_SHORT).show();
             return;
         }
         prefs.edit().putInt(ProxyService.PREF_PORT, port).apply();
@@ -180,7 +289,7 @@ public class MainActivity extends Activity {
 
     private void onBatteryClicked() {
         if (isIgnoringBattery()) {
-            Toast.makeText(this, "Ya está sin restricciones de batería", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_battery_already, Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -191,9 +300,7 @@ public class MainActivity extends Activity {
             try {
                 startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             } catch (Exception e2) {
-                Toast.makeText(this,
-                        "Ajustes > Batería > Puente > Sin restricciones",
-                        Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.toast_battery_fallback, Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -210,14 +317,13 @@ public class MainActivity extends Activity {
 
         if (running) {
             statusDot.setBackgroundResource(R.drawable.dot_on);
-            statusTitle.setText("Proxy activo");
-            statusPill.setText("ACTIVO");
+            statusTitle.setText(R.string.status_active);
+            statusPill.setText(R.string.pill_active);
             statusPill.setBackgroundResource(R.drawable.pill_on);
             statusPill.setTextColor(getColor(R.color.green_text));
-            statusDetail.setText("Escuchando en el puerto " + ProxyService.getActivePort()
-                    + ". Puedes cerrar esta pantalla: sigue en segundo plano.");
+            statusDetail.setText(getString(R.string.status_detail_active, ProxyService.getActivePort()));
             statusDetail.setTextColor(getColor(R.color.muted));
-            toggleButton.setText("Detener proxy");
+            toggleButton.setText(R.string.btn_stop);
             toggleButton.setBackgroundResource(R.drawable.bg_button_danger);
             portEdit.setEnabled(false);
             portEdit.setAlpha(0.55f);
@@ -227,8 +333,8 @@ public class MainActivity extends Activity {
             }
         } else {
             statusDot.setBackgroundResource(R.drawable.dot_off);
-            statusTitle.setText("Proxy detenido");
-            statusPill.setText("DETENIDO");
+            statusTitle.setText(R.string.status_stopped);
+            statusPill.setText(R.string.pill_stopped);
             statusPill.setBackgroundResource(R.drawable.pill_off);
             statusPill.setTextColor(getColor(R.color.muted_dark));
             String err = ProxyService.getLastError();
@@ -236,10 +342,10 @@ public class MainActivity extends Activity {
                 statusDetail.setText(err);
                 statusDetail.setTextColor(getColor(R.color.danger));
             } else {
-                statusDetail.setText("Pulsa Activar proxy para empezar.");
+                statusDetail.setText(R.string.status_detail_stopped);
                 statusDetail.setTextColor(getColor(R.color.muted));
             }
-            toggleButton.setText("Activar proxy");
+            toggleButton.setText(R.string.btn_start);
             toggleButton.setBackgroundResource(R.drawable.bg_button_primary);
             portEdit.setEnabled(true);
             portEdit.setAlpha(1f);
@@ -250,13 +356,13 @@ public class MainActivity extends Activity {
         configText.setText(buildConfig(addrs, previewPort));
 
         boolean unrestricted = isIgnoringBattery();
-        batteryButton.setText(unrestricted ? "Batería sin restricciones" : "Quitar ahorro de batería");
+        batteryButton.setText(unrestricted ? R.string.battery_unrestricted : R.string.battery_optimized);
         batteryButton.setAlpha(unrestricted ? 0.65f : 1f);
     }
 
-    private static String buildConfig(List<String> addrs, int port) {
+    private String buildConfig(List<String> addrs, int port) {
         if (addrs == null || addrs.isEmpty()) {
-            return "Sin red local.\nActiva el hotspot o conéctate a una Wi-Fi.";
+            return getString(R.string.config_no_network);
         }
         StringBuilder sb = new StringBuilder();
         boolean multi = addrs.size() > 1;

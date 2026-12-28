@@ -1,48 +1,51 @@
-# Puente
+# TetherProxy
 
-**Proxy HTTP/HTTPS local para Android y PC.** Comparte la conexión de tu móvil o de tu ordenador con el portátil, sin anuncios, sin root y sin dependencias en la app.
+**Local HTTP/HTTPS proxy for Android and PC.** Share your phone's or computer's connection with your laptop — no ads, no root, no bloat.
 
 <p>
-  <img src="docs/app-start.png" width="290" alt="Puente detenido">
+  <img src="docs/app-en.png" width="280" alt="TetherProxy (English)">
   &nbsp;&nbsp;
-  <img src="docs/app-active.png" width="290" alt="Puente activo">
+  <img src="docs/app-es.png" width="280" alt="TetherProxy (Español)">
 </p>
 
-## Qué hace
+[Read this in Spanish / Léelo en español](README.es.md)
 
-- Levanta un proxy HTTP/HTTPS en el puerto `8080` (configurable entre `1024` y `65535`).
-- Acepta peticiones HTTP normales y túneles HTTPS mediante `CONNECT` (sin descifrar TLS).
-- En Android funciona como servicio en primer plano: puedes cerrar la app y el proxy sigue activo, con notificación y botón **Detener**.
-- La app muestra directamente el bloque que hay que pegar en el portátil (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`).
-- En PC incluye el mismo proxy en Python puro (solo librería estándar).
-- Sin publicidad, sin telemetría, sin cuentas y sin permisos raros.
+## What it does
+
+- Runs an HTTP/HTTPS proxy on port `8080` (configurable from `1024` to `65535`).
+- Handles plain HTTP requests and HTTPS tunnels via `CONNECT` (it does not decrypt TLS).
+- On Android it runs as a foreground service: you can close the app and the proxy keeps running, with a notification and a **Stop** action.
+- The app shows the exact block to paste on the laptop (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`).
+- **5 languages**, switchable from the top-right selector: English (default), Español, Français, Deutsch, Português. Your choice is remembered across restarts.
+- A pure Python version of the same proxy is included for Windows/macOS/Linux PCs.
+- No ads, no telemetry, no accounts, no weird permissions.
 
 ## Android (APK)
 
-Descarga la APK: [`dist/Puente.apk`](dist/Puente.apk) o desde la pestaña **Releases**.
+Download the APK: [`dist/TetherProxy.apk`](dist/TetherProxy.apk) — or grab it from **Releases**.
 
-Requisitos: Android 8.0 o superior (API 26+). La APK está firmada con una clave local de desarrollo; si la compilas tú mismo la firma será distinta.
+Requirements: Android 8.0+ (API 26+). The published APK is signed with a local development key; if you build it yourself, the signature will be different.
 
-### Instalación
+### Install
 
-1. Pasa `Puente.apk` al móvil (cable, Descargas, Drive...).
-2. Ábrela y permite instalar desde esa app si Android lo pide.
-3. Abre **Puente**.
+1. Copy `TetherProxy.apk` to the phone (USB, Downloads, Drive...).
+2. Open it and allow installing from that app if Android asks.
+3. Open **TetherProxy**.
 
-### Uso con el hotspot del móvil
+### Use it with your phone's hotspot
 
-1. Activa los datos móviles y el **punto de acceso Wi-Fi (hotspot)** del móvil.
-2. Conecta el portátil a ese hotspot.
-3. En **Puente** pulsa **Activar proxy**. Acepta las notificaciones para ver el aviso permanente.
-4. Pulsa **Quitar ahorro de batería** y permite que la app se ejecute siempre en segundo plano. Así Android no corta el proxy con la pantalla apagada.
-5. Copia el bloque que aparece en **EN EL PORTÁTIL**. Ejemplo típico:
+1. Turn on mobile data and the phone's **Wi-Fi hotspot**.
+2. Connect the laptop to that hotspot.
+3. In TetherProxy tap **Start proxy**. Allow notifications so the persistent status is visible.
+4. Tap **Remove battery limits** and allow the app to run in the background. This prevents Android from cutting the proxy when the screen is off.
+5. Copy the block shown under **ON YOUR LAPTOP**, for example:
    ```bat
    HTTP_PROXY=http://192.168.43.1:8080
    HTTPS_PROXY=http://192.168.43.1:8080
    NO_PROXY=localhost,127.0.0.1
    ```
-   La IP puede variar según el móvil y la red; usa siempre la que muestre la app.
-6. En el portátil, cambia la IP de `Puente Portatil.cmd` por la que muestre la app y ejecútalo:
+   The IP depends on your phone and network; always use the one shown in the app.
+6. On the laptop, edit `TetherProxy Laptop.cmd` with that IP and run it:
    ```bat
    @echo off
    set "HTTP_PROXY=http://192.168.43.1:8080"
@@ -50,101 +53,109 @@ Requisitos: Android 8.0 o superior (API 26+). La APK está firmada con una clave
    set "NO_PROXY=localhost,127.0.0.1"
    opencode
    ```
-7. Para parar, pulsa **Detener proxy** en la app o **Detener** en la notificación.
+7. To stop, tap **Stop proxy** in the app or **Stop** in the notification.
 
-También funciona conectando móvil y portátil a la misma Wi-Fi: usa la IP local que muestre la app (normalmente la de `wlan0`).
+It also works with phone and laptop on the same Wi-Fi network: use the local IP shown in the app (usually the `wlan0` one).
+
+### Language selector
+
+Tap the flag pill in the top-right corner to open the language picker. The selected language is saved and also updates the running notification.
+
+<img src="docs/language-picker.png" width="280" alt="Language picker">
 
 ## PC (Python)
 
-`pc/proxy.py` es un proxy HTTP/HTTPS autocontenido (Python 3.9+, solo librería estándar):
+`pc/proxy.py` is a self-contained HTTP/HTTPS proxy (Python 3.9+, standard library only):
 
 ```powershell
-python pc\proxy.py --host 192.168.0.154 --port 8080
+python pc\proxy.py --host 0.0.0.0 --port 8080
 ```
 
-- Cambia `--host` por la IP local del PC o usa `0.0.0.0` para escuchar en todas las interfaces.
-- En Windows permite el puerto `8080` en el firewall (con `0.0.0.0` el aviso suele saltar al arrancar).
-- En el portátil usa `pc\Puente Portatil.cmd` con la IP del PC.
+- `--host` defaults to `0.0.0.0` (all interfaces). Use a specific local IP if you prefer.
+- On Windows, allow port `8080` through the firewall when prompted.
+- On the laptop use `pc\TetherProxy Laptop.cmd` with the PC's IP. `pc\TetherProxy PC.cmd` is a ready-made Windows launcher (edit the IP inside if needed).
 
 <p>
-  <img src="docs/architecture.svg" width="680" alt="Puente: portátil -> proxy -> internet">
+  <img src="docs/architecture.svg" width="680" alt="TetherProxy: laptop -> proxy -> internet">
 </p>
 
-## Compilar la APK
+## Build the APK
 
-No usa Gradle: se compila con las herramientas del SDK de Android directamente (`aapt2`, `javac`, `d8`, `zipalign`, `apksigner`).
+No Gradle needed: it builds directly with Android SDK tools (`aapt2`, `javac`, `d8`, `zipalign`, `apksigner`).
 
-Requisitos:
+Requirements:
 
-- JDK 17 o superior (`JAVA_HOME`).
-- Android SDK con `platforms/android-35` y `build-tools/35.0.0` (`ANDROID_SDK_ROOT`).
+- JDK 17 or newer (`JAVA_HOME`).
+- Android SDK with `platforms/android-35` and `build-tools/35.0.0` (`ANDROID_SDK_ROOT`).
 
 ```powershell
-$env:JAVA_HOME = "C:\ruta\al\jdk"
-$env:ANDROID_SDK_ROOT = "C:\ruta\al\android-sdk"
+$env:JAVA_HOME = "C:\path\to\jdk"
+$env:ANDROID_SDK_ROOT = "C:\path\to\android-sdk"
 powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 ```
 
-Salida: `dist/Puente.apk`.
+Output: `dist/TetherProxy.apk`.
 
-Variables opcionales para firmar con tu propia clave:
+Optional variables for signing with your own key:
 
-| Variable | Descripción | Valor por defecto |
+| Variable | Description | Default |
 | --- | --- | --- |
-| `PUENTE_KEYSTORE` | Ruta del keystore | `build-local/puente-release.jks` (se crea solo) |
-| `PUENTE_KS_PASS` | Contraseña del keystore | `puente-local` |
-| `PUENTE_KEY_ALIAS` | Alias de la clave | `puente` |
+| `TETHERPROXY_KEYSTORE` | Keystore path | `build-local/tetherproxy-release.jks` (auto-created) |
+| `TETHERPROXY_KS_PASS` | Keystore password | `tetherproxy-local` |
+| `TETHERPROXY_KEY_ALIAS` | Key alias | `tetherproxy` |
 
-> El keystore no se sube al repositorio. Guarda el tuyo si quieres publicar actualizaciones que se instalen encima de la anterior.
+> The keystore is not committed. Keep yours safe if you want to ship updates that install over the previous version.
 
-### Probar el núcleo del proxy en el PC
+### Test the proxy core on the desktop JVM
 
 ```powershell
-javac -encoding UTF-8 -d testclasses android\src\com\gsuse\puente\ProxyServer.java android\test\ProxyServerTest.java
+javac -encoding UTF-8 -d testclasses android\src\com\gsuse\tetherproxy\ProxyServer.java android\test\ProxyServerTest.java
 java -cp testclasses ProxyServerTest 18080 30
-# en otra terminal:
+# in another terminal:
 curl.exe -x http://127.0.0.1:18080 https://example.com/
 ```
 
-## Estructura
+## Repository layout
 
 ```text
-puente-proxy/
+tetherproxy/
 ├── android/
 │   ├── AndroidManifest.xml
 │   ├── build-apk.ps1
-│   ├── src/com/gsuse/puente/
+│   ├── src/com/gsuse/tetherproxy/
 │   │   ├── MainActivity.java
-│   │   ├── ProxyServer.java        # proxy HTTP/HTTPS en Java puro
-│   │   └── ProxyService.java       # servicio en primer plano
-│   ├── res/                        # layout, drawables, iconos
+│   │   ├── LocaleHelper.java
+│   │   ├── ProxyServer.java        # pure Java HTTP/HTTPS proxy
+│   │   └── ProxyService.java       # foreground service
+│   ├── res/                        # layouts, drawables, icons, 5 locales
 │   └── test/ProxyServerTest.java
 ├── pc/
-│   ├── proxy.py                    # proxy HTTP/HTTPS en Python
-│   ├── Puente PC.cmd
-│   └── Puente Portatil.cmd
-├── dist/Puente.apk
+│   ├── proxy.py                    # HTTP/HTTPS proxy in Python
+│   ├── TetherProxy PC.cmd
+│   └── TetherProxy Laptop.cmd
+├── dist/TetherProxy.apk
 ├── docs/
 ├── LICENSE
-└── README.md
+└── README.md / README.es.md
 ```
 
-## Seguridad y limitaciones
+## Security and limitations
 
-- **Sin autenticación**: mientras el proxy está activo, cualquier dispositivo conectado a tu hotspot o red local podría usarlo. Úsalo solo en tu hotspot o en una red de confianza y páralo al terminar.
-- **Solo TCP**: HTTP y HTTPS (`CONNECT`). No hace UDP, SOCKS ni VPN.
-- **HTTPS sin inspección**: el túnel `CONNECT` es un relé TCP ciego; Puente no descifra el tráfico.
-- **Hotspot**: el móvil debe tener datos activos y el portátil estar conectado al hotspot del móvil o a la misma red.
-- **Batería**: en algunos fabricantes Android puede cortar el servicio si no das permiso de notificaciones y quitas la optimización de batería a la app.
-- **Puerto**: si `8080` está ocupado, cambia el puerto en la app y en el `.cmd` del portátil.
-- No está publicado en Google Play; se instala como APK.
+- **No authentication**: while the proxy is running, any device on your hotspot or LAN could use it. Use it only on your own hotspot or a trusted network, and stop it when you are done.
+- **TCP only**: HTTP and HTTPS (`CONNECT`). No UDP, SOCKS or VPN.
+- **No HTTPS inspection**: `CONNECT` is a blind TCP relay; TetherProxy never decrypts your traffic.
+- **Hotspot**: the phone needs active mobile data and the laptop must be connected to the phone's hotspot or to the same network.
+- **Battery**: some vendors may still kill the service unless notifications are allowed and battery optimization is removed for the app.
+- **Port**: if `8080` is busy, change it in the app and in the laptop `.cmd`.
+- Not published on Google Play; install it as a sideloaded APK.
 
-## Probado
+## Tested
 
-- Emulador Android 15 (API 35, Google APIs, x86_64): instalación, inicio, permisos, notificación, detener desde la app y desde la notificación, puerto inválido, puerto personalizado y tráfico real HTTP, HTTPS, POST, descarga de 100 KB, peticiones en paralelo y errores 400/502.
-- Núcleo del proxy en JVM de escritorio: HTTP, HTTPS, POST, concurrencia y parada limpia.
-- No probado en un móvil físico ni con operadores que bloqueen el hotspot.
+- Android 15 emulator (API 35, Google APIs, x86_64): install, start/stop from the app and from the notification, notification permission flow, battery-optimization flow, invalid port, custom port, live HTTP/HTTPS/POST traffic, 100 KB download, parallel requests, 400/502 errors.
+- Languages: English (default), Spanish, French, German and Portuguese; switching at runtime, persistence after force-stop, and notification language update while running.
+- Proxy core on desktop JVM: HTTP, HTTPS, POST, concurrency and clean shutdown.
+- Not tested on a physical phone or with carriers that restrict hotspot/tethering.
 
-## Licencia
+## License
 
 MIT © 2026 Jesús Sanz ([ElGsusete](https://github.com/ElGsusete))

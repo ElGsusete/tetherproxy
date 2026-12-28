@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Proxy HTTP/HTTPS para compartir la conexion de este PC en la red local.
+"""TetherProxy - local HTTP/HTTPS proxy to share this PC's connection on your LAN.
 
-Solo usa la libreria estandar de Python. Las peticiones HTTPS se tunelizan
-con CONNECT sin descifrarlas.
+Pure Python standard library. HTTPS requests are tunnelled with CONNECT
+without decrypting them.
 """
 
 import argparse
@@ -232,9 +232,21 @@ def port_open(host, port, timeout=0.6):
         return False
 
 
+def detect_lan_ip():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        sock.close()
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Proxy HTTP/HTTPS para la red local")
-    parser.add_argument("--host", default="192.168.0.154")
+    parser = argparse.ArgumentParser(description="TetherProxy - local HTTP/HTTPS proxy")
+    parser.add_argument("--host", default="0.0.0.0",
+                        help="address to bind (default: all interfaces)")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
 
@@ -243,33 +255,37 @@ def main():
     except Exception:
         pass
 
-    if port_open(args.host, args.port):
-        print(f"Ya hay algo escuchando en {args.host}:{args.port}.")
-        print("Si el proxy ya esta abierto, no hace falta abrirlo otra vez.")
+    check_host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    if port_open(check_host, args.port):
+        print(f"Something is already listening on {args.host}:{args.port}.")
+        print("If the proxy is already running, there is no need to start it again.")
         return 0
 
     try:
         server = ProxyServer((args.host, args.port), ProxyHandler)
     except OSError as exc:
-        print(f"No se pudo abrir {args.host}:{args.port}: {exc}")
-        print("Comprueba que la IP del PC es esa y que el puerto esta libre.")
+        print(f"Could not open {args.host}:{args.port}: {exc}")
+        print("Check that the IP belongs to this PC and that the port is free.")
         return 1
 
-    base = f"http://{args.host}:{args.port}"
+    shown_host = args.host
+    if args.host in ("0.0.0.0", "::"):
+        shown_host = detect_lan_ip() or "127.0.0.1"
+    base = f"http://{shown_host}:{args.port}"
     print("=" * 64)
-    print(f" Proxy HTTP/HTTPS activo en {base}")
+    print(f" TetherProxy HTTP/HTTPS proxy listening on {args.host}:{args.port}")
     print("=" * 64)
-    print(" En el otro ordenador configura el proxy:")
+    print(" On the other computer, configure the proxy:")
     print(f"   HTTP_PROXY  = {base}")
     print(f"   HTTPS_PROXY = {base}")
-    print(f"   (direccion {args.host}  puerto {args.port})")
+    print(f"   (address {shown_host}  port {args.port})")
     print("")
-    print(" Deja esta ventana abierta mientras uses el proxy. Ctrl+C para parar.")
+    print(" Keep this window open while using the proxy. Press Ctrl+C to stop.")
     print("")
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
-        print("\nParando proxy...")
+        print("\nStopping proxy...")
     finally:
         server.server_close()
     return 0
