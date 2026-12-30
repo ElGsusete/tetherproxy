@@ -21,11 +21,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
+      - name: Check Android SDK packages
         shell: pwsh
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          Write-Output "ANDROID_SDK_ROOT=$env:ANDROID_SDK_ROOT"
+          foreach ($p in @("$env:ANDROID_SDK_ROOT\platforms\android-35\android.jar", "$env:ANDROID_SDK_ROOT\build-tools\35.0.0\aapt2.exe")) {
+            if (-not (Test-Path $p)) { throw "Missing Android SDK file: $p" }
+          }
 
       - name: Build signed APK with CI key
         shell: pwsh
@@ -83,7 +85,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: desktop/go.mod
+          go-version: "stable"
           cache: false
 
       - name: Vet
