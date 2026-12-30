@@ -1,37 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TetherProxy</string>
-    <string name="overline">LOCAL PROXY</string>
-    <string name="subtitle">"Share this phone\'s connection with your laptop."</string>
     <string name="language_title">Language</string>
     <string name="language_subtitle">Choose the app language</string>
     <string name="language_button_desc">Change language</string>
+    <string name="language_close_desc">Close</string>
 
-    <string name="status_stopped">Proxy stopped</string>
-    <string name="status_active">Proxy active</string>
-    <string name="pill_stopped">STOPPED</string>
-    <string name="pill_active">ACTIVE</string>
+    <string name="status_eyebrow">PROXY STATUS</string>
+    <string name="status_word_active">ACTIVE</string>
+    <string name="status_word_stopped">STOPPED</string>
     <string name="status_detail_stopped">Tap Start proxy to begin.</string>
     <string name="status_detail_active">Listening on port %1$d. You can close this screen: it keeps running in the background.</string>
 
-    <string name="port_title">Listening port</string>
-    <string name="port_hint">Between 1024 and 65535</string>
+    <string name="link_phone">PHONE</string>
+    <string name="link_laptop">LAPTOP</string>
+
+    <string name="port_title">PORT</string>
     <string name="btn_start">Start proxy</string>
     <string name="btn_stop">Stop proxy</string>
 
     <string name="config_title">ON YOUR LAPTOP</string>
     <string name="config_placeholder">Start the proxy to see the address.</string>
-    <string name="config_no_network">No local network.\nTurn on the hotspot or connect to Wi-Fi.</string>
-    <string name="config_caption">"Paste it into TetherProxy Laptop.cmd or into your laptop\'s proxy settings."</string>
+    <string name="config_no_network">No local network.\nConnect to Wi-Fi or turn on the hotspot.</string>
+    <string name="config_copy">COPY</string>
 
-    <string name="battery_optimized">Remove battery limits</string>
-    <string name="battery_unrestricted">Battery unrestricted</string>
-    <string name="battery_note">Recommended so Android does not cut the proxy when the screen is off.</string>
-    <string name="footer">HTTP and HTTPS (CONNECT) · No ads · No root</string>
+    <string name="battery_title">BATTERY</string>
+    <string name="battery_optimized">REMOVE BATTERY LIMITS</string>
+    <string name="battery_unrestricted">BATTERY UNRESTRICTED</string>
+
+    <string name="footer_protocol">HTTP · HTTPS · CONNECT</string>
 
     <string name="toast_invalid_port">Invalid port (1024–65535)</string>
     <string name="toast_battery_already">Battery is already unrestricted</string>
     <string name="toast_battery_fallback">Settings &gt; Battery &gt; TetherProxy &gt; Unrestricted</string>
+    <string name="toast_copied">Configuration copied</string>
 
     <string name="error_port_busy">Could not open port %1$d. It may be in use by another app.</string>
     <string name="notif_channel_name">Local proxy</string>

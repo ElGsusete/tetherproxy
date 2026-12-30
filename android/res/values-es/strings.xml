@@ -1,37 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TetherProxy</string>
-    <string name="overline">PROXY LOCAL</string>
-    <string name="subtitle">Comparte la conexión de este móvil con tu portátil.</string>
     <string name="language_title">Idioma</string>
     <string name="language_subtitle">Elige el idioma de la aplicación</string>
     <string name="language_button_desc">Cambiar idioma</string>
+    <string name="language_close_desc">Cerrar</string>
 
-    <string name="status_stopped">Proxy detenido</string>
-    <string name="status_active">Proxy activo</string>
-    <string name="pill_stopped">DETENIDO</string>
-    <string name="pill_active">ACTIVO</string>
+    <string name="status_eyebrow">ESTADO DEL PROXY</string>
+    <string name="status_word_active">ACTIVO</string>
+    <string name="status_word_stopped">DETENIDO</string>
     <string name="status_detail_stopped">Pulsa Activar proxy para empezar.</string>
     <string name="status_detail_active">Escuchando en el puerto %1$d. Puedes cerrar esta pantalla: sigue en segundo plano.</string>
 
-    <string name="port_title">Puerto de escucha</string>
-    <string name="port_hint">Entre 1024 y 65535</string>
+    <string name="link_phone">MÓVIL</string>
+    <string name="link_laptop">PORTÁTIL</string>
+
+    <string name="port_title">PUERTO</string>
     <string name="btn_start">Activar proxy</string>
     <string name="btn_stop">Detener proxy</string>
 
     <string name="config_title">EN EL PORTÁTIL</string>
     <string name="config_placeholder">Activa el proxy para ver la dirección.</string>
-    <string name="config_no_network">Sin red local.\nActiva el hotspot o conéctate a una Wi-Fi.</string>
-    <string name="config_caption">Pégalo en TetherProxy Laptop.cmd o en los ajustes de proxy del portátil.</string>
+    <string name="config_no_network">Sin red local.\nConéctate a una Wi-Fi o activa el hotspot.</string>
+    <string name="config_copy">COPIAR</string>
 
-    <string name="battery_optimized">Quitar ahorro de batería</string>
-    <string name="battery_unrestricted">Batería sin restricciones</string>
-    <string name="battery_note">Recomendado para que Android no corte el proxy con la pantalla apagada.</string>
-    <string name="footer">HTTP y HTTPS (CONNECT) · Sin anuncios · Sin root</string>
+    <string name="battery_title">BATERÍA</string>
+    <string name="battery_optimized">QUITAR AHORRO DE BATERÍA</string>
+    <string name="battery_unrestricted">BATERÍA SIN RESTRICCIONES</string>
+
+    <string name="footer_protocol">HTTP · HTTPS · CONNECT</string>
 
     <string name="toast_invalid_port">Puerto no válido (1024–65535)</string>
     <string name="toast_battery_already">Ya está sin restricciones de batería</string>
     <string name="toast_battery_fallback">Ajustes &gt; Batería &gt; TetherProxy &gt; Sin restricciones</string>
+    <string name="toast_copied">Configuración copiada</string>
 
     <string name="error_port_busy">No se pudo abrir el puerto %1$d. Puede estar ocupado por otra app.</string>
     <string name="notif_channel_name">Proxy local</string>

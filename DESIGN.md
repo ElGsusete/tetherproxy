@@ -1,0 +1,105 @@
+# TetherProxy design direction
+
+**Design Read:** local-network proxy for developers and technical users, laid out as a dark patch-panel instrument with one orange signal accent.
+
+**Dials:** ENERGY 3 / RHYTHM 2 / MOTION 1.
+
+- **ENERGY 3:** one oversized status readout fills the width and answers "is it on?" before anything else; the rest of the screen stays quiet.
+- **RHYTHM 2:** four bands with different jobs (status and action, patch link, configuration label, settings rows) divided by spacing and hairlines, never by a repeated card stack.
+- **MOTION 1:** no animations, timers or decorative movement. State changes are instant; only native ripple and focus feedback remain. This keeps the GPU idle and matches the low-power goal on Android.
+
+## Identity
+
+The product is a tether between two machines. The motif is a straight patch link: two square nodes joined by a straight line. It is filled orange when the proxy is active and hairline outlined when stopped. The same motif, segmented status bar and typographic voice appear on Android and on the desktop panel.
+
+The launcher icon is unchanged from earlier releases. No new logo asset was created.
+
+## Palette
+
+A single fixed dark theme: warm black canvas, warm cream ink, one orange signal accent. It is fixed rather than switchable because TetherProxy is used next to code editors and terminals, often with the phone propped beside a laptop at night. A warm dark canvas cuts glare, and the orange reads as a live signal lamp. The accent is deliberately scarce: when active it marks the status word, the segmented bar and the link; when stopped it moves to the primary Start button while the status word becomes cream.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `bg` | `#12110F` | Window canvas and idle node fill |
+| `surface` | `#171512` | Language dialog |
+| `ink` | `#F4EDDD` | Primary text, stopped status word, disabled-state ink |
+| `ink_soft` | `#B7B0A3` | Supporting sentences |
+| `ink_muted` | `#A39D91` | Mono labels and eyebrows |
+| `ink_faint` | `#8E887C` | Footer metadata |
+| `hairline` | `#4A463F` | Dividers, idle segments, idle link |
+| `sheet_border` | `#3A342C` | Dialog outline |
+| `accent_fill` | `#F2A33A` | Start button, active status word, active link and bar |
+| `on_accent` | `#17130D` | Text on the orange Start button |
+| `on_ink` | `#17130D` | Text on the cream Stop button |
+| `selected_bg` | `#2A1E10` | Selected language row |
+| `selected_stroke` | `#7A5526` | Selected language row outline |
+
+Contrast measured with the WCAG relative-luminance formula:
+
+| Pair | Ratio | Result |
+| --- | --- | --- |
+| `ink` on `bg` | 16.18 | AA, AAA |
+| `ink_soft` on `bg` | 8.76 | AA, AAA |
+| `ink_muted` on `bg` | 7.00 | AA, AAA |
+| `ink_faint` on `bg` | 5.36 | AA |
+| `accent_fill` on `bg` | 9.05 | AA, AAA |
+| `on_accent` on `accent_fill` | 8.87 | AA, AAA |
+| `on_ink` on `ink` | 15.86 | AA, AAA |
+| `ink` on `surface` | 15.62 | AA, AAA |
+| `ink_soft` on `surface` | 8.46 | AA, AAA |
+| `accent_fill` on `surface` | 8.74 | AA, AAA |
+| `ink` on `selected_bg` | 13.94 | AA, AAA |
+| `accent_fill` on `selected_bg` | 7.80 | AA, AAA |
+| Disabled port value (`ink` at 50% over `bg`, composite `#837F76`) | 4.73 | AA |
+
+All text pairs pass 4.5:1. Hairlines and empty segments are decorative and are never the only state signal: the status word, button label and link fill change together.
+
+## Typography
+
+- **IBM Plex Sans** 400, 500 and 600 for the wordmark, status word, sentences and dialog titles. Reason: an engineered humanist voice that fits a network instrument without looking like a generic SaaS template.
+- **IBM Plex Mono** 400 and 500 for real technical data: addresses, port number, device labels, footers and actions. Reason: monospaced digits and capitals make values scannable and align the config block.
+- Uppercase mono labels (10 px, 0.08em tracking) are short panel legends (PROXY STATUS, PHONE, PORT), not decorative eyebrows above marketing headlines. They are paired with live values or controls and switch with the five languages.
+- The giant status word uses Plex Sans 600 with tight tracking: auto-sized 42 to 84 sp on Android and `clamp(44px, 19vw, 84px)` on desktop. It is the focal point on every screen.
+- Fonts are static files under `android/res/font/` and `desktop/web/fonts/` (SIL OFL, see `licenses/OFL-IBMPlex.txt`). They add no runtime network requests or background work.
+
+## Layout and components
+
+One column, always:
+
+1. **Top bar:** wordmark at left; bordered flag and language code at right. 44 dp minimum touch target.
+2. **Status block:** mono eyebrow and a 12-segment bar at the same baseline, then the huge status word, one sentence and the full-width CTA. Start is orange with dark text; Stop is cream with dark text. Exactly one of the status word or the CTA carries orange in each state.
+3. **Patch link strip:** straight bordered strip with two labels and square nodes on a straight line. No curved cable. Active: orange line and filled nodes. Stopped: hairline outline and hollow nodes.
+4. **Configuration block:** top and bottom hairlines, orange mono label, underlined COPY action, monospaced block of `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. It shows a live preview before starting and the active port while running. It is real data with a working clipboard action, not a fake terminal.
+5. **Settings rows:** `PORT` with a large mono editable value, then `BATTERY` (Android) or `APP` (desktop) with an underlined action. On desktop the port input grows an orange underline on focus.
+6. **Footer:** protocol list and version in faint mono.
+
+No cards, no shadows, no gradients, no glass, no rounded pills and no repeated panels. UI corners are square so the layout reads as a patch panel; only the system notification and Android's native ripple keep platform shapes.
+
+Why these choices:
+
+- Dark warm canvas plus one orange signal lamp: makes proxy state readable at arm's length and cuts glare beside terminals.
+- Straight link strip: product-specific identity motif showing the phone-to-laptop tether; a curved cable was rejected as decorative.
+- Segmented bar plus giant word: redundant state coding (color, shape and text) for accessibility.
+- Editorially separated config block instead of a card: gives the exact copy target a distinct band without stacking containers.
+- Underlined mono actions instead of filled secondary buttons: keeps the orange Start button as the only filled action when stopped.
+- Hairline rows instead of stacked cards: port and battery/app are secondary utilities and should read after status and config.
+
+## States
+
+- **Loading:** status word shows an ellipsis, labels render, the CTA and config block are disabled, and the desktop panel waits for `/api/state`. Android populates synchronously and uses the stopped state on cold start.
+- **Stopped:** cream status word, hairline segments and link outline, orange Start button, editable port, config preview.
+- **Active:** orange status word, orange segments and filled link, cream Stop button, port disabled at 50% (still 4.73:1), config uses the active port.
+- **Error:** Android shows the error reason under the status word in orange; desktop shows an ERROR status and an outlined alert with a working Retry button. A busy port keeps the typed value in the field so it can be corrected.
+- **Closed (desktop):** after Quit app, the panel shows STOPPED, a closed sentence and disables all controls.
+- **No local network (Android):** config block explains how to reconnect instead of showing an address. Desktop falls back to `127.0.0.1` so the same-machine proxy remains usable.
+
+## Language and accessibility
+
+- Five locales: English (default), Español, Français, Deutsch, Português. Android keeps the flag picker in a dialog sheet; desktop uses an accessible modal with the same flags, native names and check mark. Both persist the choice.
+- Android: minimum 48 dp touch targets, content descriptions on icon-only controls, dialog closes with Back, system font scale tested at 200%, scroll view contains all content.
+- Desktop: native buttons, visible focus outlines, 44 px minimum targets, modal focus trap, Escape and backdrop close, focus returns to the language button, `role="status"` for the status sentence, `role="alert"` for errors, `lang` updates with the locale, and `prefers-reduced-motion` disables any transitions.
+- Motion: no animation is defined. Focus, hover and active states are immediate color or underline changes.
+
+## Desktop panel
+
+The desktop app in `desktop/` reuses the tokens, fonts and components in one embedded local page served only on `127.0.0.1` with a random port and per-launch token. It adds a desktop-specific patch link (`THIS PC` to `LAN`), a `PORT` field, an `APP` row with `QUIT APP`, and shows the config block for the same PC. It is a separate Go binary with no runtime dependencies, so it does not change the Android APK or its power behaviour.

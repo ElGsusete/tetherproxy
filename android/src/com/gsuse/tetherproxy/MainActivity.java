@@ -4,12 +4,15 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -21,9 +24,11 @@ import android.text.InputFilter;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -45,14 +50,17 @@ public class MainActivity extends Activity {
     private static final String[] LANG_NAMES = {"English", "Español", "Français", "Deutsch", "Português"};
 
     private EditText portEdit;
-    private View statusDot;
     private TextView statusTitle;
-    private TextView statusPill;
     private TextView statusDetail;
     private TextView toggleButton;
     private TextView configText;
     private TextView batteryButton;
     private TextView languageButton;
+    private TextView copyButton;
+    private TextView footerVersion;
+    private SegmentBarView segments;
+    private LinkIndicatorView linkIndicator;
+    private View content;
     private SharedPreferences prefs;
     private boolean receiverRegistered = false;
     private int pendingStartPort = -1;
@@ -73,21 +81,49 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        if (Build.VERSION.SDK_INT >= 26) {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+
+        content = findViewById(R.id.content);
+        ViewGroup.LayoutParams contentLp = content.getLayoutParams();
+        int maxWidth = (int) (560 * getResources().getDisplayMetrics().density);
+        contentLp.width = Math.min(getResources().getDisplayMetrics().widthPixels, maxWidth);
+        if (contentLp instanceof FrameLayout.LayoutParams) {
+            ((FrameLayout.LayoutParams) contentLp).gravity = Gravity.CENTER_HORIZONTAL;
         }
+        content.setLayoutParams(contentLp);
 
         prefs = getSharedPreferences(ProxyService.PREFS, MODE_PRIVATE);
         portEdit = findViewById(R.id.portEdit);
-        statusDot = findViewById(R.id.statusDot);
         statusTitle = findViewById(R.id.statusTitle);
-        statusPill = findViewById(R.id.statusPill);
         statusDetail = findViewById(R.id.statusDetail);
         toggleButton = findViewById(R.id.toggleButton);
         configText = findViewById(R.id.configText);
         batteryButton = findViewById(R.id.batteryButton);
         languageButton = findViewById(R.id.languageButton);
+        copyButton = findViewById(R.id.copyButton);
+        footerVersion = findViewById(R.id.footerVersion);
+        segments = findViewById(R.id.segments);
+        linkIndicator = findViewById(R.id.linkIndicator);
+        copyButton.setPaintFlags(copyButton.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        try {
+            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            if (version != null) {
+                footerVersion.setText(version);
+            }
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+
+        copyButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText(
+                            "TetherProxy configuration", configText.getText().toString()));
+                    Toast.makeText(MainActivity.this, R.string.toast_copied, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
 
         String currentLang = LocaleHelper.getLang(this);
         languageButton.setText(flagFor(currentLang) + " " + currentLang.toUpperCase(Locale.ROOT) + " ▾");
@@ -316,37 +352,37 @@ public class MainActivity extends Activity {
         int previewPort = port > 0 ? port : prefs.getInt(ProxyService.PREF_PORT, 8080);
 
         if (running) {
-            statusDot.setBackgroundResource(R.drawable.dot_on);
-            statusTitle.setText(R.string.status_active);
-            statusPill.setText(R.string.pill_active);
-            statusPill.setBackgroundResource(R.drawable.pill_on);
-            statusPill.setTextColor(getColor(R.color.green_text));
+            statusTitle.setText(R.string.status_word_active);
+            statusTitle.setTextColor(getColor(R.color.accent_fill));
+            segments.setActive(true);
+            linkIndicator.setActive(true);
             statusDetail.setText(getString(R.string.status_detail_active, ProxyService.getActivePort()));
-            statusDetail.setTextColor(getColor(R.color.muted));
+            statusDetail.setTextColor(getColor(R.color.ink_soft));
             toggleButton.setText(R.string.btn_stop);
             toggleButton.setBackgroundResource(R.drawable.bg_button_danger);
+            toggleButton.setTextColor(getColor(R.color.on_ink));
             portEdit.setEnabled(false);
-            portEdit.setAlpha(0.55f);
+            portEdit.setAlpha(0.5f);
             String active = String.valueOf(ProxyService.getActivePort());
             if (!portEdit.getText().toString().equals(active)) {
                 portEdit.setText(active);
             }
         } else {
-            statusDot.setBackgroundResource(R.drawable.dot_off);
-            statusTitle.setText(R.string.status_stopped);
-            statusPill.setText(R.string.pill_stopped);
-            statusPill.setBackgroundResource(R.drawable.pill_off);
-            statusPill.setTextColor(getColor(R.color.muted_dark));
+            statusTitle.setText(R.string.status_word_stopped);
+            statusTitle.setTextColor(getColor(R.color.ink));
+            segments.setActive(false);
+            linkIndicator.setActive(false);
             String err = ProxyService.getLastError();
             if (err != null) {
                 statusDetail.setText(err);
-                statusDetail.setTextColor(getColor(R.color.danger));
+                statusDetail.setTextColor(getColor(R.color.accent_text));
             } else {
                 statusDetail.setText(R.string.status_detail_stopped);
-                statusDetail.setTextColor(getColor(R.color.muted));
+                statusDetail.setTextColor(getColor(R.color.ink_soft));
             }
             toggleButton.setText(R.string.btn_start);
             toggleButton.setBackgroundResource(R.drawable.bg_button_primary);
+            toggleButton.setTextColor(getColor(R.color.on_accent));
             portEdit.setEnabled(true);
             portEdit.setAlpha(1f);
         }
@@ -356,8 +392,15 @@ public class MainActivity extends Activity {
         configText.setText(buildConfig(addrs, previewPort));
 
         boolean unrestricted = isIgnoringBattery();
-        batteryButton.setText(unrestricted ? R.string.battery_unrestricted : R.string.battery_optimized);
-        batteryButton.setAlpha(unrestricted ? 0.65f : 1f);
+        if (unrestricted) {
+            batteryButton.setText(R.string.battery_unrestricted);
+            batteryButton.setTextColor(getColor(R.color.accent_text));
+            batteryButton.setPaintFlags(batteryButton.getPaintFlags() & ~Paint.UNDERLINE_TEXT_FLAG);
+        } else {
+            batteryButton.setText(R.string.battery_optimized);
+            batteryButton.setTextColor(getColor(R.color.ink));
+            batteryButton.setPaintFlags(batteryButton.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        }
     }
 
     private String buildConfig(List<String> addrs, int port) {
@@ -378,7 +421,7 @@ public class MainActivity extends Activity {
             sb.append("HTTP_PROXY=").append(base).append('\n');
             sb.append("HTTPS_PROXY=").append(base);
         }
-        sb.append("\n\nNO_PROXY=localhost,127.0.0.1");
+        sb.append("\nNO_PROXY=localhost,127.0.0.1");
         return sb.toString();
     }
 }

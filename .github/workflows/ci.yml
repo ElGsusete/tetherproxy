@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK and JVM proxy test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: pwsh
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build signed APK with CI key
+        shell: pwsh
+        run: |
+          $env:TETHERPROXY_KEYSTORE = Join-Path $env:RUNNER_TEMP "ci-release.jks"
+          $env:TETHERPROXY_KS_PASS = "ci-pass-2026"
+          $env:TETHERPROXY_KEY_ALIAS = "ci"
+          ./android/build-apk.ps1
+
+      - name: Test JVM proxy core over HTTPS
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build-local\testclasses | Out-Null
+          javac -encoding UTF-8 -d build-local\testclasses android\src\com\gsuse\tetherproxy\ProxyServer.java android\test\ProxyServerTest.java
+          if ($LASTEXITCODE -ne 0) { throw "javac failed" }
+          $out = Join-Path $env:RUNNER_TEMP "proxy-test.out"
+          $err = Join-Path $env:RUNNER_TEMP "proxy-test.err"
+          $p = Start-Process -FilePath "java" -ArgumentList "-cp", "build-local\testclasses", "ProxyServerTest", "18080", "12" -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          Start-Sleep -Seconds 2
+          $oldNoProxy = $env:NO_PROXY
+          $env:NO_PROXY = ""
+          $code = (& curl.exe -sS --max-time 20 -x http://127.0.0.1:18080 -o NUL -w "%{http_code}" https://example.com/)
+          $env:NO_PROXY = $oldNoProxy
+          Write-Output "HTTPS through proxy core: $code"
+          $p.WaitForExit(15000) | Out-Null
+          if (-not $p.HasExited) { $p.Kill() }
+          if (Test-Path $err) { Get-Content $err }
+          if (-not (Test-Path $out)) { throw "Proxy core produced no output" }
+          if ($code -ne "200") {
+            Get-Content $out
+            throw "Proxy core HTTPS test returned HTTP $code"
+          }
+          if (-not (Select-String -Path $out -Pattern "^STOPPED" -Quiet)) {
+            Get-Content $out
+            throw "Proxy core did not stop cleanly"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TetherProxy-apk
+          path: dist/TetherProxy.apk
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache: false
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: go build -trimpath -ldflags "-s -w -X main.version=2.0" -o TetherProxy-desktop .

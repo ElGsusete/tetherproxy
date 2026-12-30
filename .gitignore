@@ -6,6 +6,11 @@ build-local/
 *.dex
 *.idsig
 
+# Desktop release builds (published as release assets)
+dist/TetherProxy-desktop*
+dist/desktop/
+desktop/TetherProxy-desktop*
+
 # Python
 __pycache__/
 *.pyc

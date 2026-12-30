@@ -1,21 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#F4F5F9</color>
-    <color name="card">#FFFFFF</color>
-    <color name="stroke">#E2E8F0</color>
-    <color name="stroke_strong">#CBD5E1</color>
-    <color name="text">#0F172A</color>
-    <color name="muted">#64748B</color>
-    <color name="muted_dark">#475569</color>
-    <color name="muted_light">#94A3B8</color>
-    <color name="primary">#2563EB</color>
-    <color name="danger">#DC2626</color>
-    <color name="green_dot">#22C55E</color>
-    <color name="green_text">#15803D</color>
-    <color name="pill_on_bg">#DCFCE7</color>
-    <color name="pill_off_bg">#E2E8F0</color>
-    <color name="code_bg">#0F172A</color>
-    <color name="code_text">#E2E8F0</color>
-    <color name="code_label">#93C5FD</color>
+    <color name="bg">#12110F</color>
+    <color name="surface">#171512</color>
+    <color name="ink">#F4EDDD</color>
+    <color name="ink_soft">#B7B0A3</color>
+    <color name="ink_muted">#A39D91</color>
+    <color name="ink_faint">#8E887C</color>
+    <color name="hairline">#4A463F</color>
+    <color name="sheet_border">#3A342C</color>
+    <color name="accent_fill">#F2A33A</color>
+    <color name="accent_text">#F2A33A</color>
+    <color name="on_accent">#17130D</color>
+    <color name="on_ink">#17130D</color>
+    <color name="selected_bg">#2A1E10</color>
+    <color name="selected_stroke">#7A5526</color>
     <color name="icon_bg">#2563EB</color>
 </resources>
