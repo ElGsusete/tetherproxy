@@ -2,11 +2,11 @@
 
 **Design Read:** local-network proxy for developers and technical users, laid out as a dark patch-panel instrument with one orange signal accent.
 
-**Dials:** ENERGY 3 / RHYTHM 2 / MOTION 1.
+**Dials:** ENERGY 3 / RHYTHM 2 / MOTION 2.
 
 - **ENERGY 3:** one oversized status readout fills the width and answers "is it on?" before anything else; the rest of the screen stays quiet.
 - **RHYTHM 2:** four bands with different jobs (status and action, patch link, configuration label, settings rows) divided by spacing and hairlines, never by a repeated card stack.
-- **MOTION 1:** no animations, timers or decorative movement. State changes are instant; only native ripple and focus feedback remain. This keeps the GPU idle and matches the low-power goal on Android.
+- **MOTION 2:** no loops, timers or decorative movement. Main-state changes stay instant; the first-run guide uses short one-shot transitions (spotlight glide, tooltip cross-fade, single pulse ring) to show where the next control lives. Nothing animates once the guide closes, so the GPU stays idle in normal use and on Android with the screen locked.
 
 ## Identity
 
@@ -97,6 +97,8 @@ The first time the app opens after installing or updating to 2.2, a welcome card
 - **Step 3 of 4, copy:** highlights the real **Copy** action once the proxy is active. Tapping it performs the real copy and advances immediately.
 - **Step 4 of 4, ready:** highlights the patch link as the result. The tooltip says where to paste the copied block (laptop terminal or app proxy settings), that the app can be closed while the proxy keeps running, and where battery limits are removed. **Entendido** closes the guide and marks onboarding done. The close X or system Back skips at any time and also marks it done.
 
+Motion in the guide is one-shot and restrained: when a step is accepted (Next, the real Start proxy click, the real Copy click), the lit cutout glides from the previous control to the new one along a 300 ms decelerating path while a single 1.5 dp outline pulses outward for 460 ms. The tooltip fades and lifts 6 dp in 90 ms, its content is swapped while hidden, then it fades in and slides up 10 dp over 210 ms. The first step opens its cutout from 34% of the target size while the scrim fades in, and closing the guide fades the overlay out in 150 ms. Nothing loops, and when Android reports animators disabled (Remove animations or animator scale 0) every change snaps instantly. Purpose: the moving outline shows spatial continuity, so the next step reads as moving to another control instead of opening an unrelated modal.
+
 Why this shape: the product is two taps and one paste; a person learns it by doing those taps on the real controls, not by reading a manual. The port step is included because the port is editable before start and the user asked for it explicitly. The scrim and the orange cutout are the same signal-lamp idea as the main screen. No file names or local helper scripts appear in the copy; the guide only names labels visible in the public app.
 
 The tooltip uses the surface sheet (`bg_sheet`), Plex Mono 10 sp for the step counter, Plex Sans 19 sp bold for the title, Plex Sans 14 sp for the body, and a 48 dp orange action only on the port and final steps. Its position flips below or above the cutout depending on free space; when even the larger side is too small (for example at 200% font), the tooltip caps its height and only the title and body scroll, keeping the close X and action visible. It is placed with a 14 dp gap so it never covers the highlighted control.
@@ -115,7 +117,7 @@ The tooltip uses the surface sheet (`bg_sheet`), Plex Mono 10 sp for the step co
 - Five locales: English (default), Español, Français, Deutsch, Português. Android keeps the flag picker in a dialog sheet; desktop uses an accessible modal with the same flags, native names and check mark. Both persist the choice.
 - Android: 44 to 54 dp touch targets, content descriptions on icon-only controls, language dialog closes with Back, system font scale tested at 200%, scroll view contains all content. The interactive guide exposes the highlighted target and step text through the overlay's accessibility click, keeps the close X as a 44 dp labelled control, announces each step, and Back skips it.
 - Desktop: native buttons, visible focus outlines, 44 px minimum targets, modal focus trap, Escape and backdrop close, focus returns to the language button, `role="status"` for the status sentence, `role="alert"` for errors, `lang` updates with the locale, and `prefers-reduced-motion` disables any transitions.
-- Motion: no animation is defined. Focus, hover and active states are immediate color or underline changes.
+- Motion: the desktop panel defines no animations; focus, hover and active states are immediate color or underline changes. Android only animates onboarding transitions, and those transitions are skipped when system animators are disabled.
 
 ## Desktop panel
 

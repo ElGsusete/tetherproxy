@@ -435,14 +435,20 @@ public class MainActivity extends Activity {
 
     private void finishTutorial() {
         completeOnboarding();
-        if (tutorialOverlay != null) {
-            ViewGroup parent = (ViewGroup) tutorialOverlay.getParent();
-            if (parent != null) {
-                parent.removeView(tutorialOverlay);
-            }
-            tutorialOverlay = null;
-        }
+        final TutorialOverlay overlay = tutorialOverlay;
+        tutorialOverlay = null;
         tutorialStep = -1;
+        if (overlay != null) {
+            overlay.dismiss(new Runnable() {
+                @Override
+                public void run() {
+                    ViewGroup parent = (ViewGroup) overlay.getParent();
+                    if (parent != null) {
+                        parent.removeView(overlay);
+                    }
+                }
+            });
+        }
     }
 
     @Override
