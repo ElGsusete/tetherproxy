@@ -263,7 +263,7 @@ Las pruebas cubren proxy HTTP plano, túneles `CONNECT`, rechazo de auto-bucle, 
 `.github/workflows/ci.yml` compila y prueba:
 
 - La APK de Android en Windows, ejecuta el núcleo del proxy en la JVM contra HTTPS y sube la APK como artefacto.
-- El módulo de escritorio en Ubuntu, Windows y macOS 15: `go vet`, `go test` y `go build`.
+- El módulo de escritorio en Ubuntu, Windows y macOS 15 Intel (`macos-15-intel`): `go vet`, `go test` y `go build`. Se usa la etiqueta Intel porque `macos-15` apunta a runners arm64, cuya cola de capacidad puede cancelar los trabajos en espera a los 15 minutos.
 
 ## Estructura del repositorio
 
@@ -325,7 +325,7 @@ tetherproxy/
 - **Funcionamiento y consumo Android (compilación 2.4):** HTTP y HTTPS por el proxy devuelven 200; HTTPS con la pantalla apagada devuelve 200; la conexión simultánea número 65 recibe `HTTP/1.1 503 Service Unavailable`; el wake lock `TetherProxy:traffic` se suelta al parar el tráfico y no se vuelve a coger en reposo; tras parar quedan 0 registros de servicio y 0 wake locks activos; 0 crashes. Límites conservados: 64 conexiones con 503, 12 s de gracia del wake lock por tráfico, túneles inactivos cerrados a los 10 minutos, sin polling y sin WifiLock de alto rendimiento.
 - **Pruebas Go de escritorio:** `go vet ./...` y `go test ./...` pasan en los dos paquetes, incluyendo reenvío HTTP, eco `CONNECT`, límite de conexiones con reutilización de hueco, timeout de inactividad, rechazo de auto-bucle, peticiones mal formadas, ida y vuelta de configuración, autenticación por token, estados de error, conflictos de puerto comodín, señal de cierre, las pruebas PAC de 2.4 (servido en el puerto del proxy, saneado de cabecera Host, sin contar como túnel) y la comprobación del recurso `/favicon.ico`.
 - **Escritorio 2.4.2 portable en Windows x64 con Chrome:** un solo ejecutable, sin instalador, etiqueta de versión 2.4.2. El ejecutable mantiene incrustado el icono nuevo de 2.4.1 (extraído del `.exe` compilado para verificarlo) y el panel sirve `/favicon.ico` con `image/x-icon` (200, ICO válido) enlazado desde la página. A 1280x800 el panel mantiene el diseño a dos columnas dentro de un contenedor de 1040 px sin desbordamiento; inicio/parada, bloque exacto copiado al portapapeles, cambio a español en caliente, diálogo de idioma y Cerrar app funcionan. `GET` y `HEAD /proxy.pac` en el puerto 8080 con `Host: 192.168.0.154:8080` devuelven el script esperado. A 390x844 y 320x568 sigue en una columna sin desbordamiento horizontal. Las capturas de docs se tomaron de 2.4.2 a 1280x800.
-- **CI:** el flujo compila Android, prueba el núcleo del proxy en la JVM contra HTTPS y ejecuta Go vet/test/build en Ubuntu, Windows y macOS 15; consulta la pestaña Actions para ver la última ejecución.
+- **CI:** el flujo compila Android, prueba el núcleo del proxy en la JVM contra HTTPS y ejecuta Go vet/test/build en Ubuntu, Windows y macOS 15 Intel; consulta la pestaña Actions para ver la última ejecución.
 - **Sin probar:** móvil Android físico, Doze real ni fabricantes que restringen servicios en segundo plano; los binarios de escritorio para Linux y macOS se compilan de forma cruzada y en CI, pero no se ejecutaron en esos sistemas aquí; la rama de fallo de Probar conexión (proxy activo sin salida a internet) no se forzó en el emulador y el fallback de Compartir al portapapeles no se activó porque había selector.
 
 ## Licencia

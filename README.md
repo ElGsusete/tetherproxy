@@ -263,7 +263,7 @@ The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejectio
 `.github/workflows/ci.yml` builds and tests:
 
 - Android APK on Windows, runs the JVM proxy core against HTTPS, and uploads the APK artifact.
-- Desktop module on Ubuntu, Windows and macOS 15: `go vet`, `go test` and `go build`.
+- Desktop module on Ubuntu, Windows and macOS 15 Intel (`macos-15-intel`): `go vet`, `go test` and `go build`. The Intel label is used because GitHub's `macos-15` label targets arm64 runners, whose capacity queue can cancel queued jobs after 15 minutes.
 
 ## Repository layout
 
@@ -325,7 +325,7 @@ tetherproxy/
 - **Android runtime and power (2.4 build):** HTTP and HTTPS through the proxy return 200; HTTPS with the screen off returns 200; the 65th simultaneous connection receives `HTTP/1.1 503 Service Unavailable`; the `TetherProxy:traffic` wake lock is released after traffic stops and no new acquire happens while idle; after stopping there are 0 service records and 0 active wake locks; 0 crashes. Limits preserved: 64 connections with 503, 12 s traffic wake-lock grace, 10 minute idle tunnels, no polling, no high-performance Wi-Fi lock.
 - **Desktop Go tests:** `go vet ./...` and `go test ./...` pass for both packages, including HTTP forwarding, CONNECT echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states, wildcard port conflicts, quit signalling, the 2.4 PAC tests (served on the proxy port, Host header sanitization, not counted as a tunnel) and the `/favicon.ico` asset check.
 - **Desktop 2.4.2 portable build on Windows x64 with Chrome:** single executable, no installer, version label 2.4.2. The executable keeps the embedded icon from 2.4.1 (extracted from the built `.exe` to verify it) and the panel serves `/favicon.ico` with `image/x-icon` (200, valid ICO) linked from the page. At 1280x800 the panel keeps the two-column layout inside a 1040 px shell with no overflow; start/stop, exact config block copied, live switch to Spanish, language dialog and Quit app work. `GET` and `HEAD /proxy.pac` on port 8080 with `Host: 192.168.0.154:8080` return the expected script. At 390x844 and 320x568 it stays stacked in one column without horizontal overflow. Docs screenshots were recaptured from 2.4.2 at 1280x800.
-- **CI:** workflow builds Android, tests the JVM proxy core over HTTPS and runs Go vet/test/build on Ubuntu, Windows and macOS 15; see the Actions tab for the latest run.
+- **CI:** workflow builds Android, tests the JVM proxy core over HTTPS and runs Go vet/test/build on Ubuntu, Windows and macOS 15 Intel; see the Actions tab for the latest run.
 - **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled and built in CI, not run on those systems here; the Test connection failure branch (proxy active without internet access) was not forced on the emulator, and the Share clipboard fallback was not triggered because a chooser was present.
 
 ## License
