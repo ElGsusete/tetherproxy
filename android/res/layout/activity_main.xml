@@ -332,7 +332,7 @@
                     android:id="@+id/portEdit"
                     android:layout_width="120dp"
                     android:layout_height="48dp"
-                    android:background="@drawable/bg_input"
+                    android:background="@android:color/transparent"
                     android:fontFamily="@font/plex_mono"
                     android:gravity="end|center_vertical"
                     android:imeOptions="actionDone"
@@ -415,7 +415,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/plex_mono"
-                android:text="2.4.1"
+                android:text="2.4.2"
                 android:textColor="@color/ink_faint"
                 android:textSize="9sp" />
         </LinearLayout>

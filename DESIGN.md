@@ -79,7 +79,7 @@ One column, always:
 2. **Status block:** mono eyebrow and a 12-segment bar at the same baseline, then the huge status word, one sentence and the full-width CTA. Start is orange with dark text; Stop is cream with dark text. Exactly one of the status word or the CTA carries orange in each state.
 3. **Patch link strip:** straight bordered strip with two labels and square nodes on a straight line. No curved cable. Active: orange line and filled nodes. Stopped: hairline outline and hollow nodes.
 4. **Configuration block:** top and bottom hairlines, orange mono label, underlined COPY action, monospaced block of `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. It shows a live preview before starting and the active port while running. It is real data with a working clipboard action, not a fake terminal. In 2.4 a 44 dp action row sits inside the block, under the block text: **GUÍA** at left and **COMPARTIR** at right, both underlined mono actions. They belong to the configuration band because both act on what is shown there, so the settings stack below does not grow by two more rows.
-5. **Settings rows:** `PORT` with a large mono editable value, then `BATTERY` (Android) or `APP` (desktop) with an underlined action. On desktop the port input grows an orange underline on focus.
+5. **Settings rows:** `PORT` with a large mono editable value, then `BATTERY` (Android) or `APP` (desktop) with an underlined action. On Android the port value has no underline since 2.4.2: the only rule under PORT is the full-width hairline that separates the row from BATTERY, and the value still edits in place when tapped. On desktop the port input grows an orange underline on focus.
 6. **Footer:** protocol list and version in faint mono.
 
 The column was tightened in 2.1 and again in 2.4 so the full screen still fits a 360x800 dp phone with 3-button navigation without scrolling, even with the new Help button and the GUÍA / COMPARTIR row: 16 dp top and 12 dp bottom padding, 24 dp before the status meta, 18 dp before the 54 dp CTA, 16 dp before the patch link, 16 dp before the config hairline, 6/2 dp inner padding in the config block, and 8 dp before the PORT row. The ScrollView stays for 200% font size, shorter screens and the busy-port suggestion, with overscroll glow disabled so it never nudges when the content already fits.
@@ -94,6 +94,7 @@ Why these choices:
 - Editorially separated config block instead of a card: gives the exact copy target a distinct band without stacking containers.
 - Underlined mono actions instead of filled secondary buttons: keeps the orange Start button as the only filled action when stopped.
 - Hairline rows instead of stacked cards: port and battery/app are secondary utilities and should read after status and config.
+- No underline under the Android port value (2.4.2): the field used to draw its own short hairline, and an orange line on focus, just above the full-width row divider. On screen it read as an extra unexplained bar under the number, so it was removed. The large mono value and the PUERTO label still mark where to tap, and one divider per row is enough. Desktop keeps its focus underline because its port input is a standard desktop text field.
 
 ## First-run interactive guide (Android)
 

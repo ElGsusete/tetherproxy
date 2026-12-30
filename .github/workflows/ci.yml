@@ -95,4 +95,4 @@ jobs:
         run: go test ./...
 
       - name: Build
-        run: go build -trimpath -ldflags "-s -w -X main.version=2.4.1" -o TetherProxy-desktop .
+        run: go build -trimpath -ldflags "-s -w -X main.version=2.4.2" -o TetherProxy-desktop .
