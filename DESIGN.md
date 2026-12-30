@@ -10,11 +10,11 @@
 
 ## Identity
 
-The product is a tether between two machines. The motif is a straight patch link: two square nodes joined by a straight line. It is filled orange when the proxy is active and hairline outlined when stopped. The same motif, segmented status bar and typographic voice appear on Android and on the desktop panel. From 2.4.1 the app icon is that link inside an open cream frame.
+The product is a tether between two machines. The motif is a straight patch link: two square nodes joined by a straight line. It is filled orange when the proxy is active and hairline outlined when stopped. The same motif, segmented status bar and typographic voice appear on Android and on the desktop panel. From 2.4.2 the app icon is that link inside an open cream frame.
 
-## App icon (2.4.1)
+## App icon (2.4.2)
 
-Until 2.4 the launcher icon was the old blue rounded square with two white swap arrows, the last piece left from before the Signal Dark direction. An explicit approval in 2.4.1 replaced it with the "open frame" design chosen from a round of mockups: four cream corner brackets (`#F4EDDD`, 3 dp stroke, 9 dp arms) framing the orange link (`#F2A33A`: a 6 dp line with two 12 dp square nodes) on the warm black background (`#12110F`). In the 108 dp adaptive layer the brackets span 52 x 28 dp and the link 42 x 12 dp, all inside the 66 dp safe circle. The drawable palette is exactly the UI palette: no gradients, no shadows and no blue.
+Until 2.4 the launcher icon was the old blue rounded square with two white swap arrows, the last piece left from before the Signal Dark direction. An explicit approval in 2.4.2 replaced it with the "open frame" design chosen from a round of mockups: four cream corner brackets (`#F4EDDD`, 3 dp stroke, 9 dp arms) framing the orange link (`#F2A33A`: a 6 dp line with two 12 dp square nodes) on the warm black background (`#12110F`). In the 108 dp adaptive layer the brackets span 52 x 28 dp and the link 42 x 12 dp, all inside the 66 dp safe circle. The drawable palette is exactly the UI palette: no gradients, no shadows and no blue.
 
 - **Why an open frame and not a closed one:** the closed frame of the first C direction read like a picture or a banknote. Keeping only the four corners preserves the "enclosing patch strip" reference from the panel while letting the link breathe; the link stays the dominant shape at 28 px and the brackets read as a frame around it.
 - **Why cream brackets and an orange link:** the accent stays reserved for the signal, as on the main screen, while cream is the structural ink. An all-orange link plus frame lost that two-level hierarchy and felt like a generic link glyph.
