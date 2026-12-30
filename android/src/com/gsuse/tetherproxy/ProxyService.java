@@ -48,6 +48,8 @@ public class ProxyService extends Service {
     private static volatile int activePort = 8080;
     private static volatile List<String> activeAddresses = Collections.emptyList();
     private static volatile String lastError = null;
+    private static volatile int lastErrorPort = -1;
+    private static volatile ProxyServer activeServer = null;
 
     private ProxyServer server;
     private PowerManager.WakeLock trafficWakeLock;
@@ -127,8 +129,28 @@ public class ProxyService extends Service {
         return lastError;
     }
 
+    public static int getLastErrorPort() {
+        return lastErrorPort;
+    }
+
     public static void clearLastError() {
         lastError = null;
+        lastErrorPort = -1;
+    }
+
+    public static long getSessionBytes() {
+        ProxyServer s = activeServer;
+        return s == null ? 0L : s.getSessionBytes();
+    }
+
+    public static int getSessionConnections() {
+        ProxyServer s = activeServer;
+        return s == null ? 0 : s.getSessionConnections();
+    }
+
+    public static long getSessionStartedAt() {
+        ProxyServer s = activeServer;
+        return s == null ? 0L : s.getStartedAtMs();
     }
 
     public static List<String> getLocalIpv4Addresses() {
@@ -237,6 +259,8 @@ public class ProxyService extends Service {
                 lc.getString(R.string.notif_starting_text), null));
 
         lastError = null;
+        lastErrorPort = -1;
+        activeServer = null;
         activePort = startPort;
         try {
             ProxyServer s = new ProxyServer("0.0.0.0", startPort, new ProxyServer.Listener() {
@@ -253,6 +277,7 @@ public class ProxyService extends Service {
             });
             s.start();
             server = s;
+            activeServer = s;
             running = true;
             activeAddresses = getLocalIpv4Addresses();
             registerNetworkCallback();
@@ -262,6 +287,8 @@ public class ProxyService extends Service {
             Log.e(TAG, "Could not start the proxy", e);
             running = false;
             activeAddresses = Collections.emptyList();
+            activeServer = null;
+            lastErrorPort = startPort;
             lastError = LocaleHelper.wrap(this).getString(R.string.error_port_busy, startPort);
             unregisterNetworkCallback();
             releaseTrafficWakeLock();
@@ -281,6 +308,7 @@ public class ProxyService extends Service {
         unregisterNetworkCallback();
         running = false;
         activeAddresses = Collections.emptyList();
+        activeServer = null;
         if (server != null) {
             try {
                 server.stop();
@@ -299,6 +327,9 @@ public class ProxyService extends Service {
         unregisterNetworkCallback();
         running = false;
         activeAddresses = Collections.emptyList();
+        activeServer = null;
+        lastError = null;
+        lastErrorPort = -1;
         if (server != null) {
             try {
                 server.stop();

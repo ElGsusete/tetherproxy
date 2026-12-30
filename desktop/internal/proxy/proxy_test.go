@@ -220,6 +220,69 @@ func TestIdleTunnelClosed(t *testing.T) {
 	}
 }
 
+func TestPACFileServedOnProxyPort(t *testing.T) {
+	_, port := startServer(t, time.Second)
+	conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprintf(conn, "GET /proxy.pac HTTP/1.1\r\nHost: 192.168.1.50:%d\r\nConnection: close\r\n\r\n", port)
+	data, err := io.ReadAll(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "200 OK") {
+		t.Fatalf("expected 200, got %q", text)
+	}
+	if !strings.Contains(text, "application/x-ns-proxy-autoconfig") {
+		t.Fatalf("missing PAC content type: %q", text)
+	}
+	want := fmt.Sprintf("PROXY 192.168.1.50:%d; DIRECT", port)
+	if !strings.Contains(text, want) {
+		t.Fatalf("PAC missing %q: %q", want, text)
+	}
+	for _, token := range []string{"FindProxyForURL", "localhost", "192.168.*", "172.31.*", "DIRECT"} {
+		if !strings.Contains(text, token) {
+			t.Fatalf("PAC missing token %q", token)
+		}
+	}
+}
+
+func TestPACFileSanitizesHostHeader(t *testing.T) {
+	_, port := startServer(t, time.Second)
+	conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprintf(conn, "GET /proxy.pac HTTP/1.1\r\nHost: evil\";alert(1)//:%d\r\nConnection: close\r\n\r\n", port)
+	data, _ := io.ReadAll(conn)
+	text := string(data)
+	if strings.Contains(text, "alert(1)") {
+		t.Fatalf("host header was injected into PAC: %q", text)
+	}
+	if !strings.Contains(text, fmt.Sprintf("PROXY 127.0.0.1:%d; DIRECT", port)) {
+		t.Fatalf("expected loopback fallback in PAC: %q", text)
+	}
+}
+
+func TestPACDoesNotCountAsTunnel(t *testing.T) {
+	s, port := startServer(t, time.Second)
+	conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(conn, "GET /proxy.pac HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\n\r\n", port)
+	_, _ = io.ReadAll(conn)
+	_ = conn.Close()
+	time.Sleep(100 * time.Millisecond)
+	if !s.Running() {
+		t.Fatal("PAC request must not stop the server")
+	}
+}
+
 func TestMalformedRequest(t *testing.T) {
 	_, port := startServer(t, time.Second)
 	conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))

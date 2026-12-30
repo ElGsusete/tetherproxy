@@ -14,15 +14,22 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputFilter;
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,6 +41,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.ServerSocket;
+import java.net.URL;
 import java.util.List;
 import java.util.Locale;
 
@@ -77,6 +90,37 @@ public class MainActivity extends Activity {
     private TutorialOverlay tutorialOverlay;
     private Dialog welcomeDialog;
     private int tutorialStep = -1;
+    private TextView helpButton;
+    private TextView portSuggestion;
+    private TextView configGuide;
+    private TextView shareButton;
+    private Dialog helpDialog;
+    private Dialog guideDialog;
+    private TextView helpStats;
+    private TextView helpTestButton;
+    private TextView helpTestResult;
+    private TextView helpProxyStatus;
+    private TextView helpNetworkStatus;
+    private TextView helpNotificationsStatus;
+    private TextView helpNotificationsAction;
+    private TextView helpBatteryStatus;
+    private TextView helpBatteryAction;
+    private boolean helpTestRunning = false;
+    private int suggestedPort = -1;
+    private int suggestedForPort = -1;
+    private int searchingSuggestionFor = -1;
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable helpStatsRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (helpDialog == null || !helpDialog.isShowing()) {
+                return;
+            }
+            updateHelpStats();
+            uiHandler.postDelayed(this, 1000L);
+        }
+    };
 
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override
@@ -118,6 +162,37 @@ public class MainActivity extends Activity {
         segments = findViewById(R.id.segments);
         linkIndicator = findViewById(R.id.linkIndicator);
         copyButton.setPaintFlags(copyButton.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        helpButton = findViewById(R.id.helpButton);
+        portSuggestion = findViewById(R.id.portSuggestion);
+        configGuide = findViewById(R.id.configGuide);
+        shareButton = findViewById(R.id.shareButton);
+        portSuggestion.setPaintFlags(portSuggestion.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        configGuide.setPaintFlags(configGuide.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        shareButton.setPaintFlags(shareButton.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        helpButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showHelpDialog();
+            }
+        });
+        configGuide.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showGuideDialog();
+            }
+        });
+        shareButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shareConfig();
+            }
+        });
+        portSuggestion.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                useSuggestedPort();
+            }
+        });
         try {
             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             if (version != null) {
@@ -211,10 +286,16 @@ public class MainActivity extends Activity {
             receiverRegistered = true;
         }
         refreshUi();
+        if (helpDialog != null && helpDialog.isShowing()) {
+            refreshHelpChecklist();
+            uiHandler.removeCallbacks(helpStatsRunnable);
+            uiHandler.post(helpStatsRunnable);
+        }
     }
 
     @Override
     protected void onPause() {
+        uiHandler.removeCallbacks(helpStatsRunnable);
         if (receiverRegistered) {
             try {
                 unregisterReceiver(stateReceiver);
@@ -223,6 +304,12 @@ public class MainActivity extends Activity {
             receiverRegistered = false;
         }
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     private void showLanguageDialog() {
@@ -460,6 +547,465 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
+    private void copyToClipboard(String label, String text, int toastRes) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText(label, text));
+            Toast.makeText(this, toastRes, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String currentPacUrl() {
+        boolean running = ProxyService.isRunning();
+        List<String> addrs = running ? ProxyService.getActiveAddresses() : ProxyService.getLocalIpv4Addresses();
+        if (addrs == null || addrs.isEmpty()) {
+            addrs = ProxyService.getLocalIpv4Addresses();
+        }
+        if (addrs == null || addrs.isEmpty()) {
+            return null;
+        }
+        int port = running ? ProxyService.getActivePort() : parsePort();
+        if (port < 0) {
+            port = prefs.getInt(ProxyService.PREF_PORT, 8080);
+        }
+        return "http://" + addrs.get(0) + ":" + port + "/proxy.pac";
+    }
+
+    private void styleSheetDialog(Dialog dialog) {
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.dimAmount = 0.45f;
+            lp.gravity = Gravity.CENTER;
+            window.setAttributes(lp);
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
+        }
+    }
+
+    private void sizeScrollDialog(Dialog dialog, int scrollId) {
+        Window shown = dialog.getWindow();
+        if (shown == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int width = Math.min(screenWidth - (int) (40 * density), (int) (420 * density));
+        int maxHeight = screenHeight - (int) (96 * density);
+        View scroll = dialog.findViewById(scrollId);
+        int widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY);
+        int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        scroll.measure(widthSpec, heightSpec);
+        int height = Math.min(scroll.getMeasuredHeight(), maxHeight);
+        ViewGroup.LayoutParams lp = scroll.getLayoutParams();
+        lp.width = width;
+        lp.height = height;
+        scroll.setLayoutParams(lp);
+        shown.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+        shown.setGravity(Gravity.CENTER);
+    }
+
+    private void showGuideDialog() {
+        if (guideDialog != null && guideDialog.isShowing()) {
+            return;
+        }
+        final Dialog dialog = new Dialog(this);
+        guideDialog = dialog;
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_guide);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+        styleSheetDialog(dialog);
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                guideDialog = null;
+            }
+        });
+        dialog.findViewById(R.id.guideClose).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        final String pacUrl = currentPacUrl();
+        TextView pacView = dialog.findViewById(R.id.guidePacUrl);
+        final TextView copyPac = dialog.findViewById(R.id.guideCopyPac);
+        copyPac.setPaintFlags(copyPac.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        if (pacUrl == null) {
+            pacView.setText(R.string.config_no_network);
+            copyPac.setEnabled(false);
+            copyPac.setAlpha(0.5f);
+        } else {
+            pacView.setText(pacUrl);
+            copyPac.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    copyToClipboard("TetherProxy PAC", pacUrl, R.string.toast_pac_copied);
+                }
+            });
+        }
+        dialog.show();
+        sizeScrollDialog(dialog, R.id.guideScroll);
+    }
+
+    private void showHelpDialog() {
+        if (helpDialog != null && helpDialog.isShowing()) {
+            return;
+        }
+        final Dialog dialog = new Dialog(this);
+        helpDialog = dialog;
+        helpTestRunning = false;
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_help);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+        styleSheetDialog(dialog);
+
+        helpStats = dialog.findViewById(R.id.helpStats);
+        helpTestButton = dialog.findViewById(R.id.helpTestButton);
+        helpTestResult = dialog.findViewById(R.id.helpTestResult);
+        helpProxyStatus = dialog.findViewById(R.id.helpProxyStatus);
+        helpNetworkStatus = dialog.findViewById(R.id.helpNetworkStatus);
+        helpNotificationsStatus = dialog.findViewById(R.id.helpNotificationsStatus);
+        helpNotificationsAction = dialog.findViewById(R.id.helpNotificationsAction);
+        helpBatteryStatus = dialog.findViewById(R.id.helpBatteryStatus);
+        helpBatteryAction = dialog.findViewById(R.id.helpBatteryAction);
+        TextView replayGuide = dialog.findViewById(R.id.helpReplayGuide);
+        replayGuide.setPaintFlags(replayGuide.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        helpNotificationsAction.setPaintFlags(helpNotificationsAction.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        helpBatteryAction.setPaintFlags(helpBatteryAction.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        helpTestButton.setText(R.string.help_test_button);
+        helpTestButton.setEnabled(true);
+        helpTestButton.setAlpha(1f);
+        helpTestResult.setText(R.string.help_test_hint);
+        helpTestResult.setTextColor(getColor(R.color.ink_soft));
+
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                uiHandler.removeCallbacks(helpStatsRunnable);
+                helpDialog = null;
+                helpTestRunning = false;
+            }
+        });
+        dialog.findViewById(R.id.helpClose).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        helpTestButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runHelpTest(dialog);
+            }
+        });
+        helpNotificationsAction.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openNotificationSettings();
+            }
+        });
+        helpBatteryAction.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onBatteryClicked();
+            }
+        });
+        replayGuide.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                prefs.edit().putInt(PREF_ONBOARDING_VERSION, ONBOARDING_TOUR).apply();
+                startTutorial();
+            }
+        });
+
+        refreshHelpChecklist();
+        updateHelpStats();
+        dialog.show();
+        sizeScrollDialog(dialog, R.id.helpScroll);
+        uiHandler.removeCallbacks(helpStatsRunnable);
+        uiHandler.post(helpStatsRunnable);
+    }
+
+    private void refreshHelpChecklist() {
+        if (helpDialog == null || helpStats == null) {
+            return;
+        }
+        boolean running = ProxyService.isRunning();
+        helpProxyStatus.setText(running
+                ? getString(R.string.help_status_on, ProxyService.getActivePort())
+                : getString(R.string.help_status_off));
+        helpProxyStatus.setTextColor(getColor(running ? R.color.ink_soft : R.color.ink));
+
+        List<String> addrs = running ? ProxyService.getActiveAddresses() : ProxyService.getLocalIpv4Addresses();
+        if ((addrs == null || addrs.isEmpty()) && running) {
+            addrs = ProxyService.getLocalIpv4Addresses();
+        }
+        boolean hasNet = addrs != null && !addrs.isEmpty();
+        helpNetworkStatus.setText(hasNet ? addrs.get(0) : getString(R.string.help_network_none));
+        helpNetworkStatus.setTextColor(getColor(hasNet ? R.color.ink_soft : R.color.ink));
+
+        boolean notifOk = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        helpNotificationsStatus.setText(notifOk ? R.string.help_notif_ok : R.string.help_notif_no);
+        helpNotificationsStatus.setTextColor(getColor(notifOk ? R.color.ink_soft : R.color.ink));
+        helpNotificationsAction.setVisibility(notifOk ? View.GONE : View.VISIBLE);
+
+        boolean batteryOk = isIgnoringBattery();
+        helpBatteryStatus.setText(batteryOk ? R.string.help_battery_ok : R.string.help_battery_no);
+        helpBatteryStatus.setTextColor(getColor(batteryOk ? R.color.ink_soft : R.color.ink));
+        helpBatteryAction.setVisibility(batteryOk ? View.GONE : View.VISIBLE);
+    }
+
+    private void updateHelpStats() {
+        if (helpStats == null) {
+            return;
+        }
+        if (!ProxyService.isRunning()) {
+            helpStats.setText(R.string.help_stats_idle);
+            return;
+        }
+        long started = ProxyService.getSessionStartedAt();
+        long elapsedSec = started > 0L ? Math.max(0L, (System.currentTimeMillis() - started) / 1000L) : 0L;
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        appendStatValue(sb, getString(R.string.stats_connections),
+                String.valueOf(ProxyService.getSessionConnections()), true);
+        appendStatValue(sb, getString(R.string.stats_data),
+                formatBytes(ProxyService.getSessionBytes()), false);
+        appendStatValue(sb, getString(R.string.stats_time), formatDuration(elapsedSec), false);
+        helpStats.setText(sb);
+    }
+
+    private void appendStatValue(SpannableStringBuilder sb, String label, String value, boolean first) {
+        if (!first) {
+            int start = sb.length();
+            sb.append(" · ");
+            sb.setSpan(new ForegroundColorSpan(getColor(R.color.accent_text)),
+                    start, sb.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        sb.append(label).append(' ');
+        int valueStart = sb.length();
+        sb.append(value);
+        int valueEnd = sb.length();
+        sb.setSpan(new ForegroundColorSpan(getColor(R.color.ink)),
+                valueStart, valueEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new StyleSpan(Typeface.BOLD),
+                valueStart, valueEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024L) {
+            return bytes + " B";
+        }
+        if (bytes < 1024L * 1024L) {
+            return String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0);
+        }
+        return String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    private static String formatDuration(long seconds) {
+        if (seconds < 60L) {
+            return seconds + " s";
+        }
+        long minutes = seconds / 60L;
+        if (minutes < 60L) {
+            return minutes + " min";
+        }
+        return String.format(Locale.getDefault(), "%d h %d min", minutes / 60L, minutes % 60L);
+    }
+
+    private void runHelpTest(final Dialog dialog) {
+        if (helpDialog != dialog || helpTestRunning) {
+            return;
+        }
+        if (!ProxyService.isRunning()) {
+            helpTestResult.setText(R.string.help_test_inactive);
+            helpTestResult.setTextColor(getColor(R.color.ink));
+            return;
+        }
+        helpTestRunning = true;
+        final int port = ProxyService.getActivePort();
+        helpTestButton.setEnabled(false);
+        helpTestButton.setAlpha(0.5f);
+        helpTestButton.setText(R.string.help_testing);
+        helpTestResult.setText(R.string.help_testing);
+        helpTestResult.setTextColor(getColor(R.color.ink_soft));
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                HttpURLConnection conn = null;
+                try {
+                    URL url = new URL("https://example.com/");
+                    Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", port));
+                    conn = (HttpURLConnection) url.openConnection(proxy);
+                    conn.setConnectTimeout(7000);
+                    conn.setReadTimeout(7000);
+                    conn.setRequestMethod("GET");
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setRequestProperty("Connection", "close");
+                    int code = conn.getResponseCode();
+                    ok = code >= 200 && code < 400;
+                } catch (IOException ignored) {
+                } catch (RuntimeException ignored) {
+                } finally {
+                    if (conn != null) {
+                        conn.disconnect();
+                    }
+                }
+                final boolean result = ok;
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (helpDialog != dialog) {
+                            return;
+                        }
+                        helpTestRunning = false;
+                        helpTestButton.setEnabled(true);
+                        helpTestButton.setAlpha(1f);
+                        helpTestButton.setText(R.string.help_test_button);
+                        if (!ProxyService.isRunning()) {
+                            helpTestResult.setText(R.string.help_test_inactive);
+                            helpTestResult.setTextColor(getColor(R.color.ink));
+                        } else if (result) {
+                            helpTestResult.setText(R.string.help_test_ok);
+                            helpTestResult.setTextColor(getColor(R.color.ink));
+                        } else {
+                            helpTestResult.setText(R.string.help_test_fail);
+                            helpTestResult.setTextColor(getColor(R.color.accent_text));
+                        }
+                    }
+                });
+            }
+        }, "help-test");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(i);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void shareConfig() {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.share_title));
+        send.putExtra(Intent.EXTRA_TEXT, configText.getText().toString());
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.share_title)));
+        } catch (RuntimeException e) {
+            copyToClipboard("TetherProxy configuration", configText.getText().toString(), R.string.toast_copied);
+        }
+    }
+
+    private void updatePortSuggestion(boolean running) {
+        boolean hasError = !running && ProxyService.getLastError() != null
+                && ProxyService.getLastErrorPort() > 0;
+        if (!hasError) {
+            suggestedPort = -1;
+            suggestedForPort = -1;
+            portSuggestion.setVisibility(View.GONE);
+            return;
+        }
+        int failed = ProxyService.getLastErrorPort();
+        if (suggestedForPort == failed && suggestedPort > 0) {
+            portSuggestion.setText(getString(R.string.port_suggestion_action, suggestedPort));
+            portSuggestion.setVisibility(View.VISIBLE);
+        } else {
+            portSuggestion.setVisibility(View.GONE);
+            if (searchingSuggestionFor != failed) {
+                findNextFreePortAsync(failed);
+            }
+        }
+    }
+
+    private void findNextFreePortAsync(final int failedPort) {
+        searchingSuggestionFor = failedPort;
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final int found = findNextFreePort(failedPort);
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (searchingSuggestionFor == failedPort) {
+                            searchingSuggestionFor = -1;
+                        }
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (!ProxyService.isRunning() && ProxyService.getLastErrorPort() == failedPort
+                                && found > 0) {
+                            suggestedPort = found;
+                            suggestedForPort = failedPort;
+                            portSuggestion.setText(getString(R.string.port_suggestion_action, found));
+                            portSuggestion.setVisibility(View.VISIBLE);
+                        }
+                    }
+                });
+            }
+        }, "port-suggestion");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static int findNextFreePort(int failedPort) {
+        for (int i = 0; i < 200; i++) {
+            int candidate = failedPort + 1 + i;
+            if (candidate > 65535) {
+                candidate = 1024 + (candidate - 65536);
+            }
+            if (candidate == failedPort) {
+                continue;
+            }
+            ServerSocket ss = null;
+            try {
+                ss = new ServerSocket();
+                ss.setReuseAddress(true);
+                ss.bind(new InetSocketAddress("0.0.0.0", candidate));
+                return candidate;
+            } catch (IOException ignored) {
+            } finally {
+                if (ss != null) {
+                    try {
+                        ss.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
+    private void useSuggestedPort() {
+        int candidate = suggestedPort;
+        if (candidate <= 0) {
+            return;
+        }
+        ProxyService.clearLastError();
+        suggestedPort = -1;
+        suggestedForPort = -1;
+        portSuggestion.setVisibility(View.GONE);
+        portEdit.setText(String.valueOf(candidate));
+        portEdit.setSelection(portEdit.getText().length());
+        onToggleClicked();
+    }
+
     private static String flagFor(String code) {
         for (int i = 0; i < LANG_CODES.length; i++) {
             if (LANG_CODES[i].equals(code)) {
@@ -612,6 +1158,11 @@ public class MainActivity extends Activity {
         }
 
         syncTutorialWithState(running);
+        updatePortSuggestion(running);
+        if (helpDialog != null && helpDialog.isShowing()) {
+            refreshHelpChecklist();
+            updateHelpStats();
+        }
     }
 
     private String buildConfig(List<String> addrs, int port) {

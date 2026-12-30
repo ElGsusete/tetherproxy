@@ -225,15 +225,13 @@ func (s *Server) handleConnect(client net.Conn, target string, rest []byte) {
 func (s *Server) handleHTTP(client net.Conn, method, target, version string, headers [][2]string, rest []byte) {
 	rawURL := target
 	if strings.HasPrefix(target, "/") {
-		hostHeader := ""
-		for _, h := range headers {
-			if strings.EqualFold(h[0], "Host") {
-				hostHeader = h[1]
-				break
-			}
-		}
+		hostHeader := headerValue(headers, "Host")
 		if hostHeader == "" {
 			sendError(client, 400, "Bad Request")
+			return
+		}
+		if (strings.EqualFold(method, "GET") || strings.EqualFold(method, "HEAD")) && isPACPath(target) {
+			servePAC(client, hostHeader, strings.EqualFold(method, "GET"), s.cfg.Port)
 			return
 		}
 		rawURL = "http://" + hostHeader + target
@@ -351,6 +349,71 @@ func copyDir(dst, src net.Conn, idle time.Duration) {
 		_ = tc.CloseWrite()
 	} else {
 		_ = dst.Close()
+	}
+}
+
+func headerValue(headers [][2]string, name string) string {
+	for _, h := range headers {
+		if strings.EqualFold(h[0], name) {
+			return h[1]
+		}
+	}
+	return ""
+}
+
+func isPACPath(target string) bool {
+	return target == "/proxy.pac" || strings.HasPrefix(target, "/proxy.pac?")
+}
+
+func pacProxyHost(hostHeader string) string {
+	host := strings.TrimSpace(hostHeader)
+	if host == "" || strings.HasPrefix(host, "[") || len(host) > 80 {
+		return "127.0.0.1"
+	}
+	if i := strings.LastIndexByte(host, ':'); i > 0 {
+		host = host[:i]
+	}
+	if host == "" || len(host) > 64 {
+		return "127.0.0.1"
+	}
+	for i := 0; i < len(host); i++ {
+		c := host[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-'
+		if !ok {
+			return "127.0.0.1"
+		}
+	}
+	return host
+}
+
+func buildPAC(proxyHost string, proxyPort int) string {
+	var b strings.Builder
+	b.WriteString("function FindProxyForURL(url, host) {\n")
+	b.WriteString("  if (isPlainHostName(host) || host == \"localhost\" || host == \"127.0.0.1\"")
+	if proxyHost != "127.0.0.1" && proxyHost != "localhost" {
+		b.WriteString(" || host == \"")
+		b.WriteString(proxyHost)
+		b.WriteString("\"")
+	}
+	b.WriteString(" || shExpMatch(host, \"127.*\") || shExpMatch(host, \"10.*\")")
+	b.WriteString(" || shExpMatch(host, \"192.168.*\") || shExpMatch(host, \"169.254.*\")")
+	b.WriteString(" || shExpMatch(host, \"*.local\")")
+	for i := 16; i <= 31; i++ {
+		fmt.Fprintf(&b, " || shExpMatch(host, \"172.%d.*\")", i)
+	}
+	b.WriteString(") {\n    return \"DIRECT\";\n  }\n")
+	fmt.Fprintf(&b, "  return \"PROXY %s:%d; DIRECT\";\n}\n", proxyHost, proxyPort)
+	return b.String()
+}
+
+func servePAC(c net.Conn, hostHeader string, includeBody bool, proxyPort int) {
+	host := pacProxyHost(hostHeader)
+	body := buildPAC(host, proxyPort)
+	_ = c.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	head := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/x-ns-proxy-autoconfig; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", len(body))
+	_, _ = io.WriteString(c, head)
+	if includeBody {
+		_, _ = io.WriteString(c, body)
 	}
 }
 

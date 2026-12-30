@@ -6,11 +6,15 @@
 
 ## Screenshots
 
-**Android:** main screen, welcome card, interactive guide highlighting the port step, and language picker.
+**Android:** main screen, Help with the session summary and connection test, laptop setup guide (PAC and manual steps), welcome card, interactive guide highlighting the port step, and language picker.
 
 <p>
   <img src="docs/app-es.png" width="160" alt="TetherProxy for Android, active state (Español)">
   <img src="docs/app-en.png" width="160" alt="TetherProxy for Android, active state (English)">
+  <img src="docs/help-es.png" width="160" alt="Help sheet with session summary, connection test and checklist (Español)">
+  <img src="docs/guide-es.png" width="160" alt="Laptop setup guide with PAC URL and manual steps (Español)">
+</p>
+<p>
   <img src="docs/welcome-es.png" width="160" alt="Welcome card with Start tutorial and Skip options">
   <img src="docs/tutorial-es.png" width="160" alt="Interactive guide highlighting the port row">
   <img src="docs/language-picker.png" width="160" alt="Language picker on Android">
@@ -32,10 +36,14 @@
 - Handles plain HTTP requests and HTTPS tunnels via `CONNECT`; it does not decrypt TLS.
 - **Android app:** foreground service with a notification and a **Stop** action, so the proxy keeps running with the screen off.
 - **Desktop app:** one portable Go executable with an embedded local panel. No installer, no admin prompt, and no Python, Node or runtime install needed.
-- **Welcome card and first-run interactive guide on Android:** the first time the app opens (and once after updating to 2.3), a welcome card lets you choose **Start tutorial** or **Skip**. The tutorial is a 4-step coach-mark guide over the real screen: it first highlights the editable port field, then the real Start proxy and Copy controls, which you actually press. Only the highlighted control (plus the close X) responds, and the guide is shown once. Step changes animate the spotlight to the next control with a short fade and pulse.
+- **Welcome card and first-run interactive guide on Android:** the first time the app opens (and once after updating from 2.1 or earlier; onboarding arrived in 2.3), a welcome card lets you choose **Start tutorial** or **Skip**. The tutorial is a 4-step coach-mark guide over the real screen: it first highlights the editable port field, then the real Start proxy and Copy controls, which you actually press. Only the highlighted control (plus the close X) responds, and the guide is shown once. Step changes animate the spotlight to the next control with a short fade and pulse. In 2.4 the final step also points to `?` for Help and to **GUIDE** for the laptop steps, and the guide can be replayed from Help.
+- **Help and diagnostics on Android (2.4):** the `?` button in the top bar opens Help. It shows the **current session** summary (`CONNECTIONS n · DATA x MB · TIME x min`, reset on every proxy start and refreshed once per second only while Help is open), a **Test connection** button that sends one request to `https://example.com/` through the local proxy, a checklist for proxy, local network, notifications and battery with direct actions (open notification settings, request battery unrestricted), troubleshooting tips and **Show the guide again**.
+- **Guided laptop setup and PAC (2.4):** **GUIDE** under the config block opens a single sheet with the automatic PAC URL (`http://PHONE_IP:PORT/proxy.pac`) and **COPY URL**, followed by manual steps for Windows, macOS, Linux and apps/terminal. The PAC file is served by the existing proxy listener on the same port (`GET`/`HEAD /proxy.pac`), so there is no extra port, service or background work; local names, private networks and the phone's own address go `DIRECT` and the proxy host comes from a sanitized `Host` header. The desktop Go proxy serves the same PAC endpoint.
+- **Busy port suggestion (2.4):** if the port is already taken, an underlined **Use N** action appears under the error; one tap switches to the next free port and starts the proxy.
+- **Share configuration (2.4):** **SHARE** sends the same configuration block through the Android share sheet (falling back to copying it if no share target exists).
 - Shows the exact block to paste on the machine that will use the proxy (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`) with a working **Copy** action.
-- **5 languages**, switchable from the flag button: English (default), Español, Français, Deutsch, Português. The choice is remembered.
-- Dark Signal interface: one orange accent, a large status readout, a straight link strip and no card stacks. On a 360x800 dp phone with 3-button navigation, the main screen fits without scrolling.
+- **5 languages**, switchable from the flag button: English (default), Español, Français, Deutsch, Português. On first run Android picks the phone's system language when it is one of the five (including app-specific language settings) and falls back to English; the flag choice is remembered and never overwritten.
+- Dark Signal interface: one orange accent, a large status readout, a straight link strip and no card stacks. On a 360x800 dp phone with 3-button navigation, the main screen still fits without scrolling after the 2.4 additions.
 - Power behaviour tuned for Android: traffic-driven wake lock, idle tunnel cleanup, no polling, no high-performance Wi-Fi lock.
 - A pure Python version is included as a lightweight fallback for PCs.
 
@@ -45,7 +53,7 @@ Grab files from [Releases](https://github.com/ElGsusete/tetherproxy/releases/lat
 
 | Platform | File in Releases | Notes |
 | --- | --- | --- |
-| Android 8.0+ | `TetherProxy.apk` | Version 2.3 (versionCode 8). Signed with the same local key as 2.2, 2.1, 2.0 and 1.3. |
+| Android 8.0+ | `TetherProxy.apk` | Version 2.4 (versionCode 9). Signed with the same local key as 2.3, 2.2, 2.1, 2.0 and 1.3. |
 | Windows x64 | `TetherProxy-desktop-windows-amd64.exe` | Portable single executable. |
 | Linux x64 | `TetherProxy-desktop-linux-amd64` | Mark as executable (`chmod +x`). |
 | macOS Intel | `TetherProxy-desktop-macos-amd64` | Unsigned build; allow it in Gatekeeper if prompted. |
@@ -63,22 +71,41 @@ Requirements: Android 8.0 or newer (API 26+).
 2. Open it and allow installing from that app if Android asks.
 3. Open **TetherProxy**.
 
-Installing 2.3 over 2.2, 2.1, 2.0 or 1.3 works as a normal update: same package, same signing key and a higher version code. Settings such as language and port are kept. After updating from 2.1 or earlier, the welcome card and 4-step guide appear once; choose **Skip** if you already know the app.
+Installing 2.4 over 2.3, 2.2, 2.1, 2.0 or 1.3 works as a normal update: same package, same signing key and a higher version code. Settings such as language and port are kept, and updating from 2.3 does not replay the welcome. After updating from 2.1 or earlier, the welcome card and 4-step guide appear once; choose **Skip** if you already know the app.
 
 ### Welcome card and interactive guide
 
-The first time the app opens after installing or updating to 2.3, a welcome card appears over the main screen with two choices:
+The first time the app opens after installing (or after updating from 2.1 or earlier), a welcome card appears over the main screen with two choices:
 
 - **Start tutorial** opens a 4-step interactive guide on the real screen. It dims everything, cuts out only the control for the current step with an orange outline, and blocks the rest of the interface:
   1. **Port:** the PORT row is highlighted. The tip explains that 8080 is the default and that you can change it in that field to any number from 1024 to 65535 before starting. Tap **Next** to continue.
   2. **Start proxy:** only the real Start proxy button (and the close X) responds. Tapping it actually starts the proxy; the guide advances when the service is running. If Android asks for notification permission, allow it. If the port cannot be opened, the tip shows the error and lets you retry on the same button.
   3. **Copy:** only the real Copy action responds. Tapping it actually copies the configuration block and advances.
-  4. **Ready:** the patch link is highlighted and the final tip explains where to paste the copied block (laptop terminal or app proxy settings), that the proxy keeps running when the app is closed, and where battery limits are removed. Tap **Got it** to finish.
+  4. **Ready:** the patch link is highlighted and the final tip says to paste the block on the laptop on the same Wi-Fi, that the proxy keeps running when the app is closed, that **?** opens Help with the session summary and battery check, and that **GUIDE** shows the steps for Windows, macOS and Linux. Tap **Got it** to finish.
 - **Skip**, the close X during the guide, the system Back button or tapping outside the welcome card closes onboarding without the guide.
 
 When a step is accepted, the orange outline glides from the previous control to the next one (300 ms) with a single pulse ring, the tooltip fades out, and the new tooltip fades and slides in (about 200 ms). The first step opens the spotlight from the centre of the target and finishing fades the overlay out. These transitions run once per step, never loop, and are skipped instantly when Android has Remove animations enabled or animator scale 0.
 
-The choice is stored, so neither the welcome nor the guide appears again; clear the app data or reinstall to see them again. At 200% font size the welcome card fits on screen and the guide tooltip caps its height, scrolls its text internally and keeps its action button visible.
+The choice is stored, so neither the welcome nor the guide appears again; clear the app data or reinstall to see them again, or open Help and tap **Show the guide again** to replay the 4-step tutorial. At 200% font size the welcome card fits on screen and the guide tooltip caps its height, scrolls its text internally and keeps its action button visible.
+
+### Help, session summary and diagnostics (2.4)
+
+Tap the **?** button in the top bar (it has the same bordered square shape as the flag button) to open Help. It is a scrollable sheet capped at screen height minus 96 dp with these sections:
+
+- **Current session:** the orange label `CURRENT SESSION` and one monospaced line `CONNECTIONS n · DATA x MB · TIME x min`, with muted labels, cream bold values and orange separators. When the proxy is stopped it shows a sentence instead. Counters include only proxied client connections and relayed bytes, start at zero on every proxy start and update once per second only while Help is open and the app is in the foreground.
+- **Check:** **Test connection** sends a single request to `https://example.com/` through `127.0.0.1:<port>` with 7 s timeouts on a background thread and reports whether the proxy answers and has internet access, or that it is stopped. The checklist below shows proxy state, local IP, notification permission and battery optimization; when something needs attention it shows an underlined action: **Settings** for notifications or **Remove** for battery limits. Returning from system settings refreshes the rows.
+- **Troubleshooting:** a short paragraph for when the laptop cannot connect, and **Show the guide again** to replay the welcome tutorial.
+
+The Help sheet follows the same dark Signal design as the rest of the app: mono orange section labels, hairlines, IBM Plex only, and 44 dp or taller actions.
+
+### Guided laptop setup and PAC (2.4)
+
+Tap **GUIDE** under the configuration block to open **Set up your laptop**:
+
+- **Easiest: automatic (PAC):** shows `http://PHONE_IP:PORT/proxy.pac` with **COPY URL**. Paste that address into the system's automatic proxy configuration (setup script). While stopped, the URL previews the current port and first local IP; if there is no local network it shows the no-network message and copy is disabled.
+- **Or set it up manually:** short steps for Windows, macOS, Linux and apps/terminal. The guide is static content in five languages and scrolls inside the sheet at large font sizes.
+
+The PAC file is served by the existing proxy on the same port, `GET` or `HEAD /proxy.pac`, only while the proxy is running. No extra port, service or periodic work is added. The script returns `PROXY <host>:<port>; DIRECT` for normal destinations and `DIRECT` for plain hostnames, `localhost`, `127.*`, `10.*`, `192.168.*`, `172.16.*` to `172.31.*`, `169.254.*`, `*.local` and the proxy address itself. The proxy address comes from the request's `Host` header after sanitization (hostname characters only), so malformed headers fall back to `127.0.0.1`.
 
 ### Use it from your laptop (same Wi-Fi or hotspot)
 
@@ -103,16 +130,18 @@ Then:
    set HTTPS_PROXY=http://192.168.1.50:8080
    set NO_PROXY=localhost,127.0.0.1
    ```
-   On macOS or Linux use `export` instead of `set`.
+   On macOS or Linux use `export` instead of `set`. Alternatively, tap **GUIDE** in the app and use the PAC URL for automatic setup, or the per-system steps listed there.
 5. To stop, tap **Stop proxy** in the app or **Stop** in the notification.
+
+If the port is busy when you tap Start, the error line offers **Use N** with the next free port; tap it to switch and start in one step. Tap **SHARE** under the configuration block to send the same block to another app through the Android share sheet.
 
 ### Language selector
 
-Tap the flag button in the top-right corner to open the language sheet. The selected language is saved and updates the running notification.
+Tap the flag button in the top-right corner to open the language sheet. On first run the app takes its initial language from the phone's system language when it is English, Spanish, French, German or Portuguese (app-specific language settings included) and falls back to English otherwise. The selected language is saved, updates the running notification and is never overwritten by later system changes.
 
 ### Layout and scrolling
 
-The main column was tightened in 2.1. On a 360x800 dp phone with 3-button navigation, all content from the top bar to the footer fits on screen and the ScrollView has nothing to scroll. It remains scrollable only when needed, for example at 200% font size or on shorter screens, and the overscroll glow is disabled.
+The main column was tightened in 2.1 and again in 2.4 so the new Help button and the GUÍA / COMPARTIR row fit inside the configuration block rather than adding rows to the settings stack. On a 360x800 dp phone with 3-button navigation, all content from the top bar to the footer still fits on screen and the ScrollView has nothing to scroll. It remains scrollable only when needed, for example at 200% font size, on shorter screens or when the busy-port suggestion is shown, and the overscroll glow is disabled. The Help and guide sheets cap their height and scroll inside at large font sizes.
 
 ### Battery and heat (Android)
 
@@ -142,7 +171,7 @@ Details:
 - Settings (`port` and `lang`) are stored in `tetherproxy.config.json` next to the executable. Delete the file to reset to defaults.
 - Flags: `-no-browser` prints the panel URL (`UI_URL=...`) instead of opening a browser, `-config <path>` selects another config file, `-host <address>` sets the proxy bind address (default `0.0.0.0`), and `-version` prints the version.
 - From 2.2, windows 960 px and wider use a two-column desktop layout: status, Start/Stop and patch link on the left; configuration block, port and Quit on the right. Narrower windows keep the single-column layout. The proxy behaviour is unchanged.
-- The 2.3 desktop binaries are rebuilt with the 2.3 version label; panel and proxy logic are the same as 2.2.
+- The 2.4 desktop binaries carry the 2.4 version label; panel layout and controls are unchanged from 2.3. The Go proxy serves `/proxy.pac` on the proxy port (`GET`/`HEAD`, sanitized `Host` header) with the same behavior as Android.
 - The desktop app has no Android-style wake locks; it relays with the same `CONNECT` handling, 64-connection cap and 10-minute idle timeout.
 - Builds are not code-signed. On Windows, SmartScreen may ask for confirmation. On macOS, right-click the file and choose Open if Gatekeeper blocks it. On Linux, run `chmod +x` once.
 
@@ -180,7 +209,7 @@ $env:ANDROID_SDK_ROOT = "C:\path\to\android-sdk"
 powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 ```
 
-Output: `dist/TetherProxy.apk` (version 2.3, versionCode 8).
+Output: `dist/TetherProxy.apk` (version 2.4, versionCode 9).
 
 Optional variables for signing with your own key:
 
@@ -209,17 +238,17 @@ Requirements: Go 1.22 or newer. The module uses only the standard library.
 cd desktop
 go vet ./...
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=2.3" -o ..\dist\TetherProxy-desktop.exe .
+go build -trimpath -ldflags "-s -w -X main.version=2.4" -o ..\dist\TetherProxy-desktop.exe .
 ```
 
 Cross-compile from any system with `CGO_ENABLED=0` and `GOOS` / `GOARCH`, for example:
 
 ```powershell
 $env:CGO_ENABLED = "0"; $env:GOOS = "linux"; $env:GOARCH = "amd64"
-go build -trimpath -ldflags "-s -w -X main.version=2.3" -o ..\dist\TetherProxy-desktop-linux-amd64 .
+go build -trimpath -ldflags "-s -w -X main.version=2.4" -o ..\dist\TetherProxy-desktop-linux-amd64 .
 ```
 
-The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejection, the 64-connection cap with `503`, the idle timeout, malformed requests, config persistence, token-protected API routes, loopback-only UI, start/stop/quit and wildcard port conflicts.
+The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejection, the 64-connection cap with `503`, the idle timeout, malformed requests, config persistence, token-protected API routes, loopback-only UI, start/stop/quit, wildcard port conflicts, the PAC file on the proxy port, PAC `Host` header sanitization and PAC requests not counting as tunnels.
 
 ### Continuous integration
 
@@ -267,6 +296,7 @@ tetherproxy/
 
 - **No proxy authentication:** while the proxy is running, any device that can reach it on your hotspot or LAN could use it. Use it only on your own network and stop it when you are done.
 - **Desktop panel:** bound to `127.0.0.1` with a random port and per-launch token. Do not expose that port or share the URL with the token.
+- **PAC endpoint:** served only while the proxy is active, on the same port as the proxy; it returns the proxy address and port from the request's sanitized `Host` header and holds no credentials.
 - **TCP only:** HTTP and HTTPS (`CONNECT`). No UDP, SOCKS or VPN.
 - **No HTTPS inspection:** `CONNECT` is a blind TCP relay; TetherProxy never decrypts your traffic.
 - **Hotspot:** the phone needs active mobile data and the laptop must be connected to the phone's hotspot or to the same network.
@@ -277,15 +307,15 @@ tetherproxy/
 
 ## Tested
 
-- **Android 2.3, emulator API 35 (Android 15, x86_64), final build:** updated over 2.2 keeping settings. Fresh onboarding shows the welcome card; Skip closes it and stores the choice; reopening shows neither welcome nor guide. Start tutorial runs the 4-step flow with animated transitions: the PORT row is highlighted first and Next glides the spotlight to Start proxy; dimmed controls ignore taps; tapping the highlighted Start proxy button starts the service and advances; tapping the highlighted Copy action fills the clipboard and advances; final Got it fades the overlay out, stores the choice and keeps the proxy active; neither welcome nor guide returns after reopening. Spanish full flow checked; welcome and guide strings for all five languages are present in the APK resource table with correct encoding and no local script references.
-- **Guide motion and accessibility:** with animations enabled, the spotlight glide, pulse ring, tooltip cross-fade and overlay fade were observed mid-transition and the full 4-step flow completes. With animator scale 0 the same steps appear and advance instantly without animation. At 200% font size the welcome card fits and the animated 4-step guide completes with the tooltip scrolling internally; at 360x800 dp with 3-button navigation the welcome card, port step and guide fit and the main screen has no scrollable node.
-- **Android runtime and power (2.3 final build):** HTTP and HTTPS return 200; no `TetherProxy:traffic` wake lock after 13 s idle; HTTPS with the screen off returns 200; 65th simultaneous connection gets `HTTP/1.1 503 Service Unavailable`; after stopping, 0 locks and 0 service records; 0 crashes. Invalid port, battery settings screen and UI language switching were checked on the 2.1 and 2.2 builds with the same main-screen code.
-- **Android limits preserved:** 64 simultaneous connections with 503, 12 s traffic wake-lock grace, 10 minute idle tunnels, no polling and no high-performance Wi-Fi lock; service code unchanged from 2.0/2.1.
-- **Desktop Go tests:** `go test ./...` and `go vet ./...` pass for both packages, including HTTP forwarding, CONNECT echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states, wildcard port conflicts and quit signalling.
-- **Desktop 2.3 portable build on Windows x64 with Chrome:** no installer; run the executable directly. At 1280x800 the panel uses the two-column layout inside a 1040 px shell with no overflow; start/stop, exact config block copied, switch to Spanish while running, language dialog, copy feedback and Quit app work. At 390x844 and 320x568 it stays a stacked single column without horizontal overflow. Screenshots in docs were captured from the 2.3 build at 1280x800.
-- **Desktop proxy traffic:** HTTP and HTTPS through 127.0.0.1 and through the LAN address returned 200 on 2.0/2.1 builds; proxy core and server wiring are unchanged in 2.3.
-- **CI:** workflow builds Android and tests the Go module on Ubuntu, Windows and macOS 15; see the Actions tab for the latest run.
-- **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled and built in CI, not run on those systems here.
+- **Android 2.4, emulator API 35 (Android 15, x86_64), final build (`d350de0e`, versionCode 9):** installed over 2.3 keeping settings (language, port, completed onboarding). Fresh data with app locale `fr-FR` stores `lang=fr` and shows the French first-run card; with no app locale it falls back to English; with `es-ES` it starts in Spanish. Welcome + 4-step tutorial completed in Spanish: the final step mentions `?` (Help, session summary, battery check) and GUIDE; Got it stores onboarding done and keeps the proxy active.
+- **Help and setup guide (2.4 final build):** with the proxy stopped, Help shows the no-session sentence and Test connection says the proxy must be started first. With the proxy active, the session line updates live from 0; four PAC fetches leave it at `CONNECTIONS 0 · DATA 0 B`, and two proxied requests plus the Test connection end at `CONNECTIONS 3 · DATA 13 KB`; stopping and starting the proxy resets the counters to 0. Test connection reports success through `127.0.0.1:8080`; the checklist shows proxy state, local IP, notification permission and battery state. With notifications revoked the row shows Not allowed and Settings opens the app notification settings; Remove opens the battery unrestricted system screen and the row refreshes on return. Show the guide again closes Help and starts the tutorial at step 1. GUIDE shows `http://10.0.2.16:8080/proxy.pac`, COPY URL copies it, and all five languages render their own Help sentence, guide copy label and PAC URL (104 string keys per locale, no missing keys). Share opens the Android chooser with the configuration preview. With port 18099 occupied, Start shows the error and `Use 18100`; one tap fills 18100 and starts the proxy.
+- **PAC endpoint (Android 2.4 final build):** `GET` and `HEAD /proxy.pac` with `Host: 10.0.2.16:8080` return 200, `application/x-ns-proxy-autoconfig; charset=utf-8` and `PROXY 10.0.2.16:8080; DIRECT` with local-name, loopback, private-range and own-address `DIRECT` exclusions. A raw request with `Host: evil"); alert(1);//` returns the script with `PROXY 127.0.0.1:8080; DIRECT`, no injected text and no duplicated host check. PAC requests are not counted in the session summary.
+- **Layout and accessibility (2.4 final build):** at 360x800 dp with 3-button navigation the main screen has no scrollable node with the `?` button and GUÍA / COMPARTIR row present; the Help sheet and the guide sheet both fit at normal font without internal scrolling. At 200% font both sheets cap at screen height minus 96 dp, scroll inside and keep their actions reachable. The welcome card, tutorial transitions and animator-scale-0 flow were verified in 2.3 with the same TutorialOverlay code; the 4-step flow and updated step 4 copy were re-run in 2.4.
+- **Android runtime and power (2.4 final build):** HTTP and HTTPS through the proxy return 200; HTTPS with the screen off returns 200; the 65th simultaneous connection receives `HTTP/1.1 503 Service Unavailable`; the `TetherProxy:traffic` wake lock is released after traffic stops and no new acquire happens while idle; after stopping there are 0 service records and 0 active wake locks; 0 crashes. Limits preserved: 64 connections with 503, 12 s traffic wake-lock grace, 10 minute idle tunnels, no polling, no high-performance Wi-Fi lock.
+- **Desktop Go tests:** `go vet ./...` and `go test ./...` pass for both packages, including HTTP forwarding, CONNECT echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states, wildcard port conflicts, quit signalling and the 2.4 PAC tests (served on the proxy port, Host header sanitization, not counted as a tunnel).
+- **Desktop 2.4 portable build on Windows x64 with Chrome:** single executable, no installer, version label 2.4. At 1280x800 the panel keeps the two-column layout inside a 1040 px shell with no overflow; start/stop, exact config block copied, live switch to Spanish, language dialog and Quit app work. At 390x844 and 320x568 it stays stacked in one column without horizontal overflow. `GET` and `HEAD /proxy.pac` on port 8080 with `Host: 192.168.0.154:8080` return the expected script and hostile Host headers fall back to `127.0.0.1`.
+- **CI:** workflow builds Android, tests the JVM proxy core over HTTPS and runs Go vet/test/build on Ubuntu, Windows and macOS 15; see the Actions tab for the latest run.
+- **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled and built in CI, not run on those systems here; the Test connection failure branch (proxy active without internet access) was not forced on the emulator, and the Share clipboard fallback was not triggered because a chooser was present.
 
 ## License
 

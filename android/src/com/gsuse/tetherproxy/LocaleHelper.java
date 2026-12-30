@@ -1,11 +1,12 @@
 package com.gsuse.tetherproxy;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 
 import java.util.Locale;
 
-/** Gestiona el idioma elegido por el usuario (por defecto ingles). */
+/** Gestiona el idioma: elección guardada o, en la primera apertura, el idioma del teléfono. */
 public final class LocaleHelper {
 
     public static final String PREF_LANG = "lang";
@@ -27,10 +28,24 @@ public final class LocaleHelper {
         return false;
     }
 
+    /** Devuelve el idioma guardado o, si aún no hay elección, el del sistema entre los soportados. */
     public static String getLang(Context context) {
-        String code = context.getSharedPreferences(ProxyService.PREFS, Context.MODE_PRIVATE)
-                .getString(PREF_LANG, DEFAULT_LANG);
-        return isSupported(code) ? code : DEFAULT_LANG;
+        SharedPreferences prefs = context.getSharedPreferences(ProxyService.PREFS, Context.MODE_PRIVATE);
+        String code = prefs.getString(PREF_LANG, null);
+        if (isSupported(code)) {
+            return code;
+        }
+        String detected = detectSystemLang(context);
+        prefs.edit().putString(PREF_LANG, detected).apply();
+        return detected;
+    }
+
+    /** Inglés por defecto; español, francés, alemán y portugués si el móvil está en ese idioma. */
+    public static String detectSystemLang(Context context) {
+        Configuration config = context.getResources().getConfiguration();
+        Locale locale = config.getLocales().isEmpty() ? Locale.getDefault() : config.getLocales().get(0);
+        String language = locale == null ? "" : locale.getLanguage();
+        return isSupported(language) ? language : DEFAULT_LANG;
     }
 
     public static Context wrap(Context base) {

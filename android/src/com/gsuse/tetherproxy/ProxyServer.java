@@ -20,6 +20,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Proxy HTTP/HTTPS (CONNECT) en Java puro, sin dependencias de Android. */
 public class ProxyServer {
@@ -42,6 +44,9 @@ public class ProxyServer {
     private final Listener listener;
     private final int idleTimeoutMs;
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final AtomicLong sessionBytes = new AtomicLong(0L);
+    private final AtomicInteger sessionConnections = new AtomicInteger(0);
+    private volatile long startedAtMs = 0L;
     private final Semaphore connectionSlots = new Semaphore(MAX_CONCURRENT_CONNECTIONS);
     private final Set<Socket> activeClients =
             Collections.newSetFromMap(new ConcurrentHashMap<Socket, Boolean>());
@@ -72,6 +77,18 @@ public class ProxyServer {
         return running.get();
     }
 
+    public long getSessionBytes() {
+        return sessionBytes.get();
+    }
+
+    public int getSessionConnections() {
+        return sessionConnections.get();
+    }
+
+    public long getStartedAtMs() {
+        return startedAtMs;
+    }
+
     public void start() throws IOException {
         if (!running.compareAndSet(false, true)) {
             return;
@@ -88,6 +105,9 @@ public class ProxyServer {
             running.set(false);
             throw e;
         }
+        sessionBytes.set(0L);
+        sessionConnections.set(0);
+        startedAtMs = System.currentTimeMillis();
         serverSocket = ss;
         workers = Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(r, "proxy-worker");
@@ -218,9 +238,14 @@ public class ProxyServer {
                 });
             }
 
-            if ("CONNECT".equalsIgnoreCase(method)) {
+            if (("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method))
+                    && isPacTarget(target)) {
+                servePac(out, headerValue(headers, "Host"), "GET".equalsIgnoreCase(method));
+            } else if ("CONNECT".equalsIgnoreCase(method)) {
+                sessionConnections.incrementAndGet();
                 handleConnect(client, out, peer, target, rest);
             } else {
+                sessionConnections.incrementAndGet();
                 handleHttp(client, out, peer, method, target, version, headers, rest);
             }
         } catch (IOException e) {
@@ -263,6 +288,7 @@ public class ProxyServer {
             out.flush();
             log(peer + " CONNECT " + host + ":" + port + " OK");
             if (rest.length > 0) {
+                sessionBytes.addAndGet(rest.length);
                 notifyTraffic();
                 OutputStream uout = upstream.getOutputStream();
                 uout.write(rest);
@@ -351,6 +377,7 @@ public class ProxyServer {
             OutputStream uout = upstream.getOutputStream();
             uout.write(sb.toString().getBytes(StandardCharsets.ISO_8859_1));
             if (rest.length > 0) {
+                sessionBytes.addAndGet(rest.length);
                 notifyTraffic();
                 uout.write(rest);
             }
@@ -381,6 +408,7 @@ public class ProxyServer {
             byte[] buf = new byte[BUFSIZE];
             int n;
             while ((n = in.read(buf)) != -1) {
+                sessionBytes.addAndGet(n);
                 notifyTraffic();
                 out.write(buf, 0, n);
                 out.flush();
@@ -392,6 +420,79 @@ public class ProxyServer {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    private static boolean isPacTarget(String target) {
+        return "/proxy.pac".equals(target) || target.startsWith("/proxy.pac?");
+    }
+
+    private static String headerValue(List<String[]> headers, String name) {
+        for (String[] h : headers) {
+            if (name.equalsIgnoreCase(h[0])) {
+                return h[1];
+            }
+        }
+        return null;
+    }
+
+    private static String pacProxyHost(String hostHeader) {
+        if (hostHeader == null) {
+            return "127.0.0.1";
+        }
+        String host = hostHeader.trim();
+        if (host.startsWith("[")) {
+            return "127.0.0.1";
+        }
+        int colon = host.lastIndexOf(':');
+        if (colon > 0) {
+            host = host.substring(0, colon);
+        }
+        if (host.isEmpty() || host.length() > 64) {
+            return "127.0.0.1";
+        }
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!ok) {
+                return "127.0.0.1";
+            }
+        }
+        return host;
+    }
+
+    private static String buildPac(String proxyHost, int proxyPort) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("function FindProxyForURL(url, host) {\n");
+        sb.append("  if (isPlainHostName(host) || host == \"localhost\" || host == \"127.0.0.1\"");
+        if (!"127.0.0.1".equals(proxyHost) && !"localhost".equals(proxyHost)) {
+            sb.append(" || host == \"").append(proxyHost).append("\"");
+        }
+        sb.append(" || shExpMatch(host, \"127.*\") || shExpMatch(host, \"10.*\")")
+                .append(" || shExpMatch(host, \"192.168.*\") || shExpMatch(host, \"169.254.*\")")
+                .append(" || shExpMatch(host, \"*.local\")");
+        for (int i = 16; i <= 31; i++) {
+            sb.append(" || shExpMatch(host, \"172.").append(i).append(".*\")");
+        }
+        sb.append(") {\n    return \"DIRECT\";\n  }\n");
+        sb.append("  return \"PROXY ").append(proxyHost).append(":").append(proxyPort).append("; DIRECT\";\n}\n");
+        return sb.toString();
+    }
+
+    /** Sirve el PAC est?tico en el mismo puerto del proxy; no abre puertos ni hilos adicionales. */
+    private void servePac(OutputStream out, String hostHeader, boolean includeBody) throws IOException {
+        String proxyHost = pacProxyHost(hostHeader);
+        byte[] body = buildPac(proxyHost, port).getBytes(StandardCharsets.UTF_8);
+        String header = "HTTP/1.1 200 OK\r\n"
+                + "Content-Type: application/x-ns-proxy-autoconfig; charset=utf-8\r\n"
+                + "Cache-Control: no-store\r\n"
+                + "Content-Length: " + body.length + "\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(header.getBytes(StandardCharsets.ISO_8859_1));
+        if (includeBody) {
+            out.write(body);
+        }
+        out.flush();
     }
 
     private static void rejectOverloaded(Socket client) {
