@@ -45,8 +45,17 @@
     <string name="notif_no_network_big">Connect the phone to Wi-Fi or turn on the hotspot.</string>
     <string name="notif_stop">Stop</string>
 
+    <string name="welcome_eyebrow">FIRST RUN</string>
+    <string name="welcome_title">Welcome to TetherProxy</string>
+    <string name="welcome_body">Do you want a quick 4-step guide? It shows you how to change the port if needed, start the proxy and copy the configuration for your laptop.</string>
+    <string name="welcome_start">Start tutorial</string>
+    <string name="welcome_skip">Skip</string>
+
     <string name="tutorial_counter">STEP %1$d OF %2$d</string>
     <string name="tutorial_skip_desc">Skip guide</string>
+    <string name="tutorial_next">Next</string>
+    <string name="tutorial_port_title">Port 8080 by default</string>
+    <string name="tutorial_port_body">The proxy listens on port 8080. If it is already in use, you can change it in this field to any number from 1024 to 65535 before starting. Tap Next to continue.</string>
     <string name="tutorial_start_title">Start the proxy</string>
     <string name="tutorial_start_body">This button starts the proxy on port 8080. Tap it to continue. If Android asks for notification permission, tap Allow.</string>
     <string name="tutorial_start_error">The port could not be opened. Tap the button to try again, or close the guide with the X.</string>

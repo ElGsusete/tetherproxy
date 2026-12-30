@@ -24,7 +24,7 @@ public class TutorialOverlay extends FrameLayout {
     public interface Listener {
         void onTargetClick();
         void onSkip();
-        void onDone();
+        void onAction();
     }
 
     private final Paint scrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -48,7 +48,7 @@ public class TutorialOverlay extends FrameLayout {
     private Listener listener;
     private View target;
     private boolean targetClickable;
-    private boolean finalStep;
+    private boolean hasAction;
     private boolean targetEnabled = true;
     private boolean hasHole;
     private boolean trackingTarget;
@@ -99,7 +99,7 @@ public class TutorialOverlay extends FrameLayout {
             @Override
             public void onClick(View v) {
                 if (listener != null) {
-                    listener.onDone();
+                    listener.onAction();
                 }
             }
         });
@@ -111,10 +111,10 @@ public class TutorialOverlay extends FrameLayout {
     }
 
     public void showStep(int step, int total, View target, int titleRes, int bodyRes,
-                         boolean targetClickable, boolean finalStep) {
+                         boolean targetClickable, int actionLabelRes) {
         this.target = target;
         this.targetClickable = targetClickable;
-        this.finalStep = finalStep;
+        this.hasAction = actionLabelRes != 0;
         this.targetEnabled = true;
         trackingTarget = false;
         setTargetPressed(false);
@@ -123,7 +123,12 @@ public class TutorialOverlay extends FrameLayout {
         counter.setText(context.getString(R.string.tutorial_counter, step, total));
         title.setText(titleRes);
         body.setText(bodyRes);
-        done.setVisibility(finalStep ? VISIBLE : GONE);
+        if (hasAction) {
+            done.setText(actionLabelRes);
+            done.setVisibility(VISIBLE);
+        } else {
+            done.setVisibility(GONE);
+        }
         updateContentDescription();
 
         if (target != null) {
@@ -339,8 +344,8 @@ public class TutorialOverlay extends FrameLayout {
         super.performClick();
         if (targetClickable && targetEnabled && target != null) {
             activateTarget();
-        } else if (finalStep && listener != null) {
-            listener.onDone();
+        } else if (hasAction && listener != null) {
+            listener.onAction();
         }
         return true;
     }

@@ -45,8 +45,17 @@
     <string name="notif_no_network_big">Connectez le téléphone au Wi-Fi ou activez le partage de connexion.</string>
     <string name="notif_stop">Arrêter</string>
 
+    <string name="welcome_eyebrow">PREMIÈRE FOIS</string>
+    <string name="welcome_title">Bienvenue sur TetherProxy</string>
+    <string name="welcome_body">Voulez-vous un guide rapide en 4 étapes ? Il montre comment changer le port si besoin, démarrer le proxy et copier la configuration pour le portable.</string>
+    <string name="welcome_start">Faire le tutoriel</string>
+    <string name="welcome_skip">Ignorer</string>
+
     <string name="tutorial_counter">ÉTAPE %1$d SUR %2$d</string>
     <string name="tutorial_skip_desc">Ignorer le guide</string>
+    <string name="tutorial_next">Suivant</string>
+    <string name="tutorial_port_title">Port 8080 par défaut</string>
+    <string name="tutorial_port_body">Le proxy écoute sur le port 8080. S\'il est déjà utilisé, vous pouvez le modifier dans ce champ par un nombre entre 1024 et 65535 avant de démarrer. Appuyez sur Suivant pour continuer.</string>
     <string name="tutorial_start_title">Démarrez le proxy</string>
     <string name="tutorial_start_body">Ce bouton démarre le proxy sur le port 8080. Appuyez dessus pour continuer. Si Android demande l\'autorisation d\'afficher des notifications, appuyez sur Autoriser.</string>
     <string name="tutorial_start_error">Impossible d\'ouvrir le port. Appuyez sur le bouton pour réessayer ou fermez le guide avec la croix.</string>

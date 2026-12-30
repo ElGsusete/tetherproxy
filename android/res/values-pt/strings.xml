@@ -45,8 +45,17 @@
     <string name="notif_no_network_big">Conecte o celular ao Wi-Fi ou ative o hotspot.</string>
     <string name="notif_stop">Parar</string>
 
+    <string name="welcome_eyebrow">PRIMEIRA VEZ</string>
+    <string name="welcome_title">Bem-vindo ao TetherProxy</string>
+    <string name="welcome_body">Quer ver um guia rápido de 4 passos? Ele mostra como mudar a porta se precisar, iniciar o proxy e copiar a configuração para o notebook.</string>
+    <string name="welcome_start">Fazer tutorial</string>
+    <string name="welcome_skip">Pular</string>
+
     <string name="tutorial_counter">PASSO %1$d DE %2$d</string>
     <string name="tutorial_skip_desc">Pular guia</string>
+    <string name="tutorial_next">Próximo</string>
+    <string name="tutorial_port_title">Porta 8080 por padrão</string>
+    <string name="tutorial_port_body">O proxy escuta na porta 8080. Se ela já estiver em uso, você pode mudá-la neste campo para outro número entre 1024 e 65535 antes de iniciar. Toque em Próximo para continuar.</string>
     <string name="tutorial_start_title">Inicie o proxy</string>
     <string name="tutorial_start_body">Este botão inicia o proxy na porta 8080. Toque nele para continuar. Se o Android pedir permissão para notificações, toque em Permitir.</string>
     <string name="tutorial_start_error">Não foi possível abrir a porta. Toque no botão para tentar novamente ou feche o guia com o X.</string>

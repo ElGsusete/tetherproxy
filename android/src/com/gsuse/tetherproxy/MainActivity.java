@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -39,11 +40,15 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final int REQ_NOTIFICATIONS = 10;
-    private static final String PREF_TUTORIAL_SEEN = "tutorial_seen";
-    private static final int TUT_START = 0;
-    private static final int TUT_COPY = 1;
-    private static final int TUT_DONE = 2;
-    private static final int TUT_TOTAL = 3;
+    private static final String PREF_ONBOARDING_VERSION = "onboarding_version";
+    private static final int ONBOARDING_NONE = 0;
+    private static final int ONBOARDING_TOUR = 1;
+    private static final int ONBOARDING_DONE = 2;
+    private static final int TUT_PORT = 0;
+    private static final int TUT_START = 1;
+    private static final int TUT_COPY = 2;
+    private static final int TUT_DONE = 3;
+    private static final int TUT_TOTAL = 4;
     private static final String[] LANG_CODES = {"en", "es", "fr", "de", "pt"};
     private static final String[] LANG_FLAGS = {
             "\uD83C\uDDEC\uD83C\uDDE7",
@@ -70,6 +75,7 @@ public class MainActivity extends Activity {
     private boolean receiverRegistered = false;
     private int pendingStartPort = -1;
     private TutorialOverlay tutorialOverlay;
+    private Dialog welcomeDialog;
     private int tutorialStep = -1;
 
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
@@ -174,13 +180,18 @@ public class MainActivity extends Activity {
         });
         refreshUi();
 
-        if (!prefs.getBoolean(PREF_TUTORIAL_SEEN, false)) {
+        if (prefs.getInt(PREF_ONBOARDING_VERSION, ONBOARDING_NONE) != ONBOARDING_DONE) {
             content.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (!isFinishing() && !isDestroyed() && tutorialOverlay == null
-                            && !prefs.getBoolean(PREF_TUTORIAL_SEEN, false)) {
+                    if (isFinishing() || isDestroyed() || tutorialOverlay != null || welcomeDialog != null) {
+                        return;
+                    }
+                    int state = prefs.getInt(PREF_ONBOARDING_VERSION, ONBOARDING_NONE);
+                    if (state == ONBOARDING_TOUR) {
                         startTutorial();
+                    } else if (state != ONBOARDING_DONE) {
+                        showWelcomeDialog();
                     }
                 }
             });
@@ -270,8 +281,71 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showWelcomeDialog() {
+        final Dialog dialog = new Dialog(this);
+        welcomeDialog = dialog;
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_welcome);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.dimAmount = 0.45f;
+            lp.gravity = Gravity.CENTER;
+            window.setAttributes(lp);
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
+        }
+
+        TextView skip = dialog.findViewById(R.id.welcomeSkip);
+        skip.setPaintFlags(skip.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        final boolean[] startTour = {false};
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                welcomeDialog = null;
+                if (startTour[0]) {
+                    prefs.edit().putInt(PREF_ONBOARDING_VERSION, ONBOARDING_TOUR).apply();
+                    startTutorial();
+                } else if (!isFinishing() && !isChangingConfigurations()) {
+                    completeOnboarding();
+                }
+            }
+        });
+        dialog.findViewById(R.id.welcomeStart).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startTour[0] = true;
+                dialog.dismiss();
+            }
+        });
+        skip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+
+        dialog.show();
+        Window shown = dialog.getWindow();
+        if (shown != null) {
+            float density = getResources().getDisplayMetrics().density;
+            int screenWidth = getResources().getDisplayMetrics().widthPixels;
+            int width = Math.min(screenWidth - (int) (40 * density), (int) (420 * density));
+            shown.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+            shown.setGravity(Gravity.CENTER);
+        }
+    }
+
+    private void completeOnboarding() {
+        prefs.edit().putInt(PREF_ONBOARDING_VERSION, ONBOARDING_DONE).apply();
+    }
+
     private void startTutorial() {
-        if (tutorialOverlay != null || prefs.getBoolean(PREF_TUTORIAL_SEEN, false)) {
+        if (tutorialOverlay != null) {
             return;
         }
         ViewGroup root = findViewById(android.R.id.content);
@@ -288,13 +362,13 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onDone() {
-                finishTutorial();
+            public void onAction() {
+                onTutorialAction();
             }
         });
         root.addView(tutorialOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        tutorialStep = ProxyService.isRunning() ? TUT_COPY : TUT_START;
+        tutorialStep = ProxyService.isRunning() ? TUT_COPY : TUT_PORT;
         showTutorialStep(tutorialStep);
     }
 
@@ -302,15 +376,18 @@ public class MainActivity extends Activity {
         if (tutorialOverlay == null) {
             return;
         }
-        if (step == TUT_START) {
-            tutorialOverlay.showStep(1, TUT_TOTAL, toggleButton,
-                    R.string.tutorial_start_title, R.string.tutorial_start_body, true, false);
+        if (step == TUT_PORT) {
+            tutorialOverlay.showStep(1, TUT_TOTAL, findViewById(R.id.portRow),
+                    R.string.tutorial_port_title, R.string.tutorial_port_body, false, R.string.tutorial_next);
+        } else if (step == TUT_START) {
+            tutorialOverlay.showStep(2, TUT_TOTAL, toggleButton,
+                    R.string.tutorial_start_title, R.string.tutorial_start_body, true, 0);
         } else if (step == TUT_COPY) {
-            tutorialOverlay.showStep(2, TUT_TOTAL, copyButton,
-                    R.string.tutorial_copy_title, R.string.tutorial_copy_body, true, false);
+            tutorialOverlay.showStep(3, TUT_TOTAL, copyButton,
+                    R.string.tutorial_copy_title, R.string.tutorial_copy_body, true, 0);
         } else {
-            tutorialOverlay.showStep(3, TUT_TOTAL, findViewById(R.id.linkStrip),
-                    R.string.tutorial_done_title, R.string.tutorial_done_body, false, true);
+            tutorialOverlay.showStep(4, TUT_TOTAL, findViewById(R.id.linkStrip),
+                    R.string.tutorial_done_title, R.string.tutorial_done_body, false, R.string.tutorial_done);
         }
     }
 
@@ -326,26 +403,38 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void onTutorialAction() {
+        if (tutorialOverlay == null) {
+            return;
+        }
+        if (tutorialStep == TUT_PORT) {
+            tutorialStep = TUT_START;
+            showTutorialStep(TUT_START);
+        } else if (tutorialStep == TUT_DONE) {
+            finishTutorial();
+        }
+    }
+
     private void syncTutorialWithState(boolean running) {
         if (tutorialOverlay == null) {
             return;
         }
-        if (tutorialStep == TUT_START) {
+        if (tutorialStep == TUT_PORT || tutorialStep == TUT_START) {
             if (running) {
                 tutorialStep = TUT_COPY;
                 showTutorialStep(TUT_COPY);
-            } else if (ProxyService.getLastError() != null) {
+            } else if (tutorialStep == TUT_START && ProxyService.getLastError() != null) {
                 tutorialOverlay.setBody(R.string.tutorial_start_error);
                 tutorialOverlay.setTargetEnabled(true);
             }
         } else if (tutorialStep == TUT_COPY && !running) {
-            tutorialStep = TUT_START;
-            showTutorialStep(TUT_START);
+            tutorialStep = TUT_PORT;
+            showTutorialStep(TUT_PORT);
         }
     }
 
     private void finishTutorial() {
-        prefs.edit().putBoolean(PREF_TUTORIAL_SEEN, true).apply();
+        completeOnboarding();
         if (tutorialOverlay != null) {
             ViewGroup parent = (ViewGroup) tutorialOverlay.getParent();
             if (parent != null) {
