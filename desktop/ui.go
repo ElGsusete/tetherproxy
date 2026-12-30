@@ -60,6 +60,11 @@ func (u *UIServer) URL() string {
 	return "http://" + u.ln.Addr().String() + "/?token=" + u.token
 }
 
+// DisplayAddr is the panel host:port without the session token.
+func (u *UIServer) DisplayAddr() string {
+	return u.ln.Addr().String()
+}
+
 func (u *UIServer) Start() {
 	go func() {
 		_ = u.server.Serve(u.ln)
@@ -86,6 +91,7 @@ func (u *UIServer) routes() http.Handler {
 	mux.HandleFunc("POST /api/start", u.requireToken(u.handleStart))
 	mux.HandleFunc("POST /api/stop", u.requireToken(u.handleStop))
 	mux.HandleFunc("POST /api/lang", u.requireToken(u.handleLang))
+	mux.HandleFunc("POST /api/console/clear", u.requireToken(u.handleConsoleClear))
 	mux.HandleFunc("POST /api/quit", u.requireToken(u.handleQuit))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -247,6 +253,10 @@ func (u *UIServer) handleLang(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, state)
+}
+
+func (u *UIServer) handleConsoleClear(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, u.app.ClearLog())
 }
 
 func (u *UIServer) handleQuit(w http.ResponseWriter, r *http.Request) {

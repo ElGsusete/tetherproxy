@@ -27,6 +27,7 @@ func openBrowser(url string) error {
 }
 
 func main() {
+	attachParentConsole()
 	noBrowser := flag.Bool("no-browser", false, "print the panel URL instead of opening a browser")
 	configPath := flag.String("config", "", "path to the JSON config file (default: next to the executable)")
 	host := flag.String("host", "0.0.0.0", "address the proxy listens on")
@@ -35,6 +36,18 @@ func main() {
 
 	if *showVersion {
 		fmt.Println("TetherProxy Desktop", version)
+		return
+	}
+
+	if alreadyRunningInstance() {
+		if url := existingPanelURL(); url != "" {
+			if *noBrowser {
+				fmt.Println("UI_URL=" + url)
+			} else if err := openBrowser(url); err != nil {
+				fmt.Fprintln(os.Stderr, "Could not open the browser automatically. Open this URL:")
+				fmt.Println(url)
+			}
+		}
 		return
 	}
 
@@ -58,7 +71,10 @@ func main() {
 	})
 
 	ui.Start()
+	app.LogStartup(ui.DisplayAddr())
 	url := ui.URL()
+	cleanupPanelURL := rememberPanelURL(url)
+	defer cleanupPanelURL()
 	if *noBrowser {
 		fmt.Println("UI_URL=" + url)
 	} else if err := openBrowser(url); err != nil {

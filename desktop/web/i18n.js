@@ -50,7 +50,19 @@
       error_port_busy: "Could not open port %d. It may be in use by another app.",
       error_network: "Could not reach the local app. Is TetherProxy still running?",
       error_http: "The local app rejected the request. Try again.",
-      error_retry: "Retry"
+      error_retry: "Retry",
+      console_title: "CONSOLE",
+      console_live: "LIVE",
+      console_clear: "CLEAR",
+      console_empty: "No activity yet.",
+      console_kind_start: "START",
+      console_kind_error: "ERROR",
+      console_listening: "listening on",
+      console_stopped: "stopped",
+      console_panel: "local panel:",
+      console_open: "OPEN",
+      console_closed: "CLOSED",
+      console_failed: "FAILED"
     },
     es: {
       brand_sub: "ESCRITORIO",
@@ -84,7 +96,19 @@
       error_port_busy: "No se pudo abrir el puerto %d. Puede estar ocupado por otra app.",
       error_network: "No se pudo conectar con la app local. ¿Sigue abierta?",
       error_http: "La app local rechazó la petición. Inténtalo de nuevo.",
-      error_retry: "Reintentar"
+      error_retry: "Reintentar",
+      console_title: "CONSOLA",
+      console_live: "EN VIVO",
+      console_clear: "LIMPIAR",
+      console_empty: "Sin actividad todavía.",
+      console_kind_start: "INICIO",
+      console_kind_error: "ERROR",
+      console_listening: "escuchando en",
+      console_stopped: "detenido",
+      console_panel: "panel local:",
+      console_open: "ABIERTO",
+      console_closed: "CERRADO",
+      console_failed: "FALLO"
     },
     fr: {
       brand_sub: "BUREAU",
@@ -118,7 +142,19 @@
       error_port_busy: "Impossible d'ouvrir le port %d. Il est peut-être utilisé par une autre application.",
       error_network: "Impossible de joindre l'application locale. Est-elle toujours ouverte ?",
       error_http: "L'application locale a refusé la demande. Réessayez.",
-      error_retry: "Réessayer"
+      error_retry: "Réessayer",
+      console_title: "CONSOLE",
+      console_live: "EN DIRECT",
+      console_clear: "EFFACER",
+      console_empty: "Aucune activité pour le moment.",
+      console_kind_start: "DÉMARRAGE",
+      console_kind_error: "ERREUR",
+      console_listening: "en écoute sur",
+      console_stopped: "arrêté",
+      console_panel: "panneau local :",
+      console_open: "OUVERT",
+      console_closed: "FERMÉ",
+      console_failed: "ÉCHEC"
     },
     de: {
       brand_sub: "DESKTOP",
@@ -152,7 +188,19 @@
       error_port_busy: "Port %d konnte nicht geöffnet werden. Er wird möglicherweise von einer anderen App verwendet.",
       error_network: "Die lokale App ist nicht erreichbar. Läuft TetherProxy noch?",
       error_http: "Die lokale App hat die Anfrage abgelehnt. Versuche es erneut.",
-      error_retry: "Erneut versuchen"
+      error_retry: "Erneut versuchen",
+      console_title: "KONSOLE",
+      console_live: "LIVE",
+      console_clear: "LEEREN",
+      console_empty: "Noch keine Aktivität.",
+      console_kind_start: "START",
+      console_kind_error: "FEHLER",
+      console_listening: "lauscht auf",
+      console_stopped: "gestoppt",
+      console_panel: "lokales Panel:",
+      console_open: "OFFEN",
+      console_closed: "GESCHLOSSEN",
+      console_failed: "FEHLGESCHLAGEN"
     },
     pt: {
       brand_sub: "DESKTOP",
@@ -186,7 +234,19 @@
       error_port_busy: "Não foi possível abrir a porta %d. Ela pode estar em uso por outro app.",
       error_network: "Não foi possível conectar ao app local. Ele ainda está aberto?",
       error_http: "O app local recusou a solicitação. Tente novamente.",
-      error_retry: "Tentar novamente"
+      error_retry: "Tentar novamente",
+      console_title: "CONSOLE",
+      console_live: "AO VIVO",
+      console_clear: "LIMPAR",
+      console_empty: "Sem atividade ainda.",
+      console_kind_start: "INÍCIO",
+      console_kind_error: "ERRO",
+      console_listening: "escutando em",
+      console_stopped: "parado",
+      console_panel: "painel local:",
+      console_open: "ABERTO",
+      console_closed: "FECHADO",
+      console_failed: "FALHOU"
     }
   };
 

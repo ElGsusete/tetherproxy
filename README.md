@@ -20,11 +20,11 @@
   <img src="docs/language-picker.png" width="160" alt="Language picker on Android">
 </p>
 
-**Desktop:** local control panel in its two-column desktop layout (1280x800) and language dialog. The desktop app is a portable single executable with no installer.
+**Desktop:** local control panel in its two-column desktop layout (1280x800) with the embedded read-only console, and language dialog. The desktop app is a portable single executable with no installer; on Windows it opens only the panel, with no terminal window.
 
 <p>
-  <img src="docs/desktop-es.png" width="420" alt="TetherProxy for desktop in its two-column layout, active state (Español)">
-  <img src="docs/desktop-en.png" width="420" alt="TetherProxy for desktop in its two-column layout, active state (English)">
+  <img src="docs/desktop-es.png" width="420" alt="TetherProxy for desktop in its two-column layout with embedded console, active state (Español)">
+  <img src="docs/desktop-en.png" width="420" alt="TetherProxy for desktop in its two-column layout with embedded console, active state (English)">
 </p>
 <p>
   <img src="docs/desktop-language.png" width="420" alt="Language dialog on desktop with the two-column panel behind">
@@ -42,6 +42,7 @@
 - Handles plain HTTP requests and HTTPS tunnels via `CONNECT`; it does not decrypt TLS.
 - **Android app:** foreground service with a notification and a **Stop** action, so the proxy keeps running with the screen off.
 - **Desktop app:** one portable Go executable with an embedded local panel. No installer, no admin prompt, and no Python, Node or runtime install needed.
+- **Desktop 2.5: embedded console and no terminal window on Windows:** the `.exe` is built as a GUI app, so double-clicking it opens only the browser panel. The panel adds a read-only live console between the columns and the footer: app start, proxy start/stop, busy-port errors, HTTP requests (method, URL, status, duration and bytes) and CONNECT tunnels (open/close with totals), with a **CLEAR** action. It keeps the last 120 lines in memory only, never writes them to disk, has no prompt or command input, and refreshes once per second while the tab is visible. Launching the `.exe` again reopens the existing panel instead of starting a second hidden instance.
 - **New app icon (2.4.2):** the launcher icon is now an open cream frame (four corner brackets) around the orange link on warm black, with a monochrome layer for Android 13+ themed icons. The notification icon uses the same silhouette; the Windows executable and the desktop panel favicon carry the same artwork. The old blue swap-arrows icon and its legacy PNG mipmaps were removed.
 - **Cleaner PORT row (2.4.2):** the short underline under the port number on Android was removed. Only the full-width hairline between PORT and BATTERY remains, and the value still edits in place when tapped.
 - **Welcome card and first-run interactive guide on Android:** the first time the app opens (and once after updating from 2.1 or earlier; onboarding arrived in 2.3), a welcome card lets you choose **Start tutorial** or **Skip**. The tutorial is a 4-step coach-mark guide over the real screen: it first highlights the editable port field, then the real Start proxy and Copy controls, which you actually press. Only the highlighted control (plus the close X) responds, and the guide is shown once. Step changes animate the spotlight to the next control with a short fade and pulse. In 2.4 the final step also points to `?` for Help and to **GUIDE** for the laptop steps, and the guide can be replayed from Help.
@@ -61,8 +62,8 @@ Grab files from [Releases](https://github.com/ElGsusete/tetherproxy/releases/lat
 
 | Platform | File in Releases | Notes |
 | --- | --- | --- |
-| Android 8.0+ | `TetherProxy.apk` | Version 2.4.2 (versionCode 11). Signed with the same local key as 2.4, 2.3, 2.2, 2.1, 2.0 and 1.3. |
-| Windows x64 | `TetherProxy-desktop-windows-amd64.exe` | Portable single executable. |
+| Android 8.0+ | `TetherProxy.apk` | Version 2.5.0 (versionCode 12). Signed with the same local key as 2.4.2, 2.4, 2.3, 2.2, 2.1, 2.0 and 1.3. |
+| Windows x64 | `TetherProxy-desktop-windows-amd64.exe` | Portable single executable; no console window (relaunch to reopen the panel). |
 | Linux x64 | `TetherProxy-desktop-linux-amd64` | Mark as executable (`chmod +x`). |
 | macOS Intel | `TetherProxy-desktop-macos-amd64` | Unsigned build; allow it in Gatekeeper if prompted. |
 | macOS Apple silicon | `TetherProxy-desktop-macos-arm64` | Unsigned build; allow it in Gatekeeper if prompted. |
@@ -79,7 +80,7 @@ Requirements: Android 8.0 or newer (API 26+).
 2. Open it and allow installing from that app if Android asks.
 3. Open **TetherProxy**.
 
-Installing 2.4.2 over 2.4, 2.3, 2.2, 2.1, 2.0 or 1.3 works as a normal update: same package, same signing key and a higher version code. Settings such as language and port are kept, updating from 2.3 or 2.4 does not replay the welcome, and 2.4.2 keeps every 2.4 feature while adding the new app and notification icons, the Windows executable icon, the desktop favicon and a cleaner PORT row without the small underline under the value. After updating from 2.1 or earlier, the welcome card and 4-step guide appear once; choose **Skip** if you already know the app.
+Installing 2.5.0 over 2.4.2, 2.4, 2.3, 2.2, 2.1, 2.0 or 1.3 works as a normal update: same package, same signing key and a higher version code. Settings such as language and port are kept, updating from 2.3 or later does not replay the welcome, and 2.5.0 keeps every 2.4.2 Android feature (new icon, cleaner PORT row, Help, guide, PAC and share). On Android 2.5.0 only the version label changes; the desktop app adds the embedded read-only console and the console-free Windows build. After updating from 2.1 or earlier, the welcome card and 4-step guide appear once; choose **Skip** if you already know the app.
 
 ### Welcome card and interactive guide
 
@@ -168,18 +169,19 @@ Designed for long sessions with the screen locked:
 The desktop app is a **portable single executable** for Windows, Linux and macOS: there is no installer, no admin prompt and no runtime to install. It embeds its local web panel and IBM Plex fonts, and uses the same design, five languages and proxy limits as Android.
 
 1. Download the portable file for your system from Releases and put it in any folder you can write to.
-2. Run it (double-click the `.exe` on Windows). A console window opens and your default browser loads the local panel.
+2. Run it (double-click the `.exe` on Windows). No terminal window opens on Windows: your default browser loads the local panel directly. On Linux and macOS a terminal opens and shows the panel URL.
 3. Pick the port (default `8080`) and click **Start proxy**. Allow the port through the system firewall if prompted.
 4. Use the block under **ON THIS PC** on the same PC, or replace the address with this PC's LAN IP to share it with other devices on the network.
-5. Click **Quit app** or close the console window to stop the proxy and exit. Closing the browser tab does not stop the proxy.
+5. Click **Quit app** in the panel to stop the proxy and exit (on Linux and macOS you can also close the terminal). Closing the browser tab does not stop the proxy; on Windows, run the executable again to reopen the existing panel.
 
 Details:
 
 - The panel is served only on `127.0.0.1` on a random port with a random per-launch token. API calls require that token, so other devices on the LAN cannot control the desktop app.
 - Settings (`port` and `lang`) are stored in `tetherproxy.config.json` next to the executable. Delete the file to reset to defaults.
-- Flags: `-no-browser` prints the panel URL (`UI_URL=...`) instead of opening a browser, `-config <path>` selects another config file, `-host <address>` sets the proxy bind address (default `0.0.0.0`), and `-version` prints the version.
+- Flags: `-no-browser` prints the panel URL (`UI_URL=...`) instead of opening a browser, `-config <path>` selects another config file, `-host <address>` sets the proxy bind address (default `0.0.0.0`), and `-version` prints the version. In the Windows GUI build these flags still print when stdout is redirected or the executable is launched from a terminal; double-clicking opens no console.
 - From 2.2, windows 960 px and wider use a two-column desktop layout: status, Start/Stop and patch link on the left; configuration block, port and Quit on the right. Narrower windows keep the single-column layout. The proxy behaviour is unchanged.
-- The 2.4.2 desktop binaries carry the 2.4.2 version label; panel layout and controls are unchanged from 2.4. The Go proxy still serves `/proxy.pac` on the proxy port (`GET`/`HEAD`, sanitized `Host` header). The Windows executable embeds the new app icon and the panel serves the same artwork as `/favicon.ico` (`image/x-icon`); Linux and macOS binaries ignore the Windows icon resource.
+- The 2.5.0 desktop binaries carry the 2.5.0 version label. The Go proxy and PAC endpoint are unchanged from 2.4; the icon and favicon from 2.4.2 remain, and Windows adds the no-console GUI build, the single-instance relaunch behaviour and the embedded read-only console. Linux and macOS keep the terminal build and the same panel with the embedded console.
+- The console is visual only: there is no prompt, input or command execution. It shows proxied URLs and hosts in the local panel's memory (last 120 lines), never writes them to disk, refreshes once per second only while the tab is visible, and its CLEAR action empties the buffer.
 - The desktop app has no Android-style wake locks; it relays with the same `CONNECT` handling, 64-connection cap and 10-minute idle timeout.
 - Builds are not code-signed. On Windows, SmartScreen may ask for confirmation. On macOS, right-click the file and choose Open if Gatekeeper blocks it. On Linux, run `chmod +x` once.
 
@@ -217,7 +219,7 @@ $env:ANDROID_SDK_ROOT = "C:\path\to\android-sdk"
 powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 ```
 
-Output: `dist/TetherProxy.apk` (version 2.4.2, versionCode 11).
+Output: `dist/TetherProxy.apk` (version 2.5.0, versionCode 12).
 
 Optional variables for signing with your own key:
 
@@ -246,24 +248,26 @@ Requirements: Go 1.22 or newer. The module uses only the standard library.
 cd desktop
 go vet ./...
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=2.4.2" -o ..\dist\TetherProxy-desktop.exe .
+go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=2.5.0" -o ..\dist\TetherProxy-desktop.exe .
 ```
+
+`-H=windowsgui` is required on Windows to build the no-console executable; Go rejects that linker flag on other targets.
 
 Cross-compile from any system with `CGO_ENABLED=0` and `GOOS` / `GOARCH`, for example:
 
 ```powershell
 $env:CGO_ENABLED = "0"; $env:GOOS = "linux"; $env:GOARCH = "amd64"
-go build -trimpath -ldflags "-s -w -X main.version=2.4.2" -o ..\dist\TetherProxy-desktop-linux-amd64 .
+go build -trimpath -ldflags "-s -w -X main.version=2.5.0" -o ..\dist\TetherProxy-desktop-linux-amd64 .
 ```
 
-The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejection, the 64-connection cap with `503`, the idle timeout, malformed requests, config persistence, token-protected API routes, loopback-only UI, start/stop/quit, wildcard port conflicts, the PAC file on the proxy port, PAC `Host` header sanitization and PAC requests not counting as tunnels.
+The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejection, the 64-connection cap with `503`, the idle timeout, malformed requests, config persistence, token-protected API routes, loopback-only UI, start/stop/quit, wildcard port conflicts, the PAC file on the proxy port, PAC `Host` header sanitization, PAC requests not counting as tunnels, proxy HTTP and CONNECT event callbacks with status, bytes and duration, and the console log with its token-protected clear endpoint.
 
 ### Continuous integration
 
 `.github/workflows/ci.yml` builds and tests:
 
 - Android APK on Windows, runs the JVM proxy core against HTTPS, and uploads the APK artifact.
-- Desktop module on Ubuntu, Windows and macOS 15 Intel (`macos-15-intel`): `go vet`, `go test` and `go build`. The Intel label is used because GitHub's `macos-15` label targets arm64 runners, whose capacity queue can cancel queued jobs after 15 minutes.
+- Desktop module on Ubuntu, Windows and macOS 15 Intel (`macos-15-intel`): `go vet`, `go test` and `go build`; the Windows leg adds `-H=windowsgui`. The Intel label is used because GitHub's `macos-15` label targets arm64 runners, whose capacity queue can cancel queued jobs after 15 minutes.
 
 ## Repository layout
 
@@ -287,9 +291,11 @@ tetherproxy/
 │   ├── main.go                      # flags, browser open, shutdown
 │   ├── app.go                       # proxy lifecycle + persisted settings
 │   ├── ui.go                        # loopback panel + token API
+│   ├── platform_windows.go          # GUI console attach, single instance, panel URL file
+│   ├── platform_other.go            # no-op platform hooks
 │   ├── rsrc_windows_amd64.syso      # Windows .exe icon (generated with rsrc)
 │   ├── internal/proxy/              # proxy core + Go tests
-│   └── web/                         # embedded HTML, CSS, JS, flags, fonts, favicon
+│   └── web/                         # embedded HTML, CSS, JS, i18n, flags, fonts, favicon
 ├── pc/
 │   └── proxy.py                     # Python fallback
 ├── .github/workflows/ci.yml
@@ -306,6 +312,7 @@ tetherproxy/
 - **No proxy authentication:** while the proxy is running, any device that can reach it on your hotspot or LAN could use it. Use it only on your own network and stop it when you are done.
 - **Desktop panel:** bound to `127.0.0.1` with a random port and per-launch token. Do not expose that port or share the URL with the token.
 - **PAC endpoint:** served only while the proxy is active, on the same port as the proxy; it returns the proxy address and port from the request's sanitized `Host` header and holds no credentials.
+- **Desktop console:** read-only and local. It lists visited URLs and hosts from the last 120 lines in the panel's memory, never writes them to disk, and CLEAR empties it. Treat the panel URL with its token as private.
 - **TCP only:** HTTP and HTTPS (`CONNECT`). No UDP, SOCKS or VPN.
 - **No HTTPS inspection:** `CONNECT` is a blind TCP relay; TetherProxy never decrypts your traffic.
 - **Hotspot:** the phone needs active mobile data and the laptop must be connected to the phone's hotspot or to the same network.
@@ -316,16 +323,17 @@ tetherproxy/
 
 ## Tested
 
-- **Android 2.4.2, emulator API 35 (Android 15, x86_64), final build (`2d9c137f`, versionCode 11):** installed over 2.4 keeping settings (language, port, completed onboarding). The app drawer shows the new adaptive icon (cream corner brackets and orange link on `#12110F`); with the proxy active the notification displays the matching monochrome silhouette; in stopped and active states the short underline under the port value is gone and only the full-width hairline between PORT and BATTERY remains; the port field still edits, start/stop work, HTTP and HTTPS through the proxy return 200, the footer reads 2.4.2 and 0 crashes. The old blue PNG mipmaps are removed (minSdk 26 always resolves the adaptive icon), and docs screenshots were recaptured from 2.4.2.
+- **Android 2.5.0, emulator API 35 (Android 15, x86_64), final build (`be028d95`, versionCode 12):** installed over 2.4.2 keeping settings and the completed onboarding. The footer reads 2.5.0; start/stop work; HTTP and HTTPS through the proxy return 200; 0 service records after stopping; 0 crashes. The 2.5.0 APK differs from 2.4.2 only in the version label, and docs screenshots were recaptured from 2.5.0.
+- **Android 2.4.2, emulator API 35 (Android 15, x86_64), build (`2d9c137f`, versionCode 11):** installed over 2.4 keeping settings (language, port, completed onboarding). The app drawer shows the new adaptive icon (cream corner brackets and orange link on `#12110F`); with the proxy active the notification displays the matching monochrome silhouette; in stopped and active states the short underline under the port value is gone and only the full-width hairline between PORT and BATTERY remains; the port field still edits, start/stop work, HTTP and HTTPS through the proxy return 200, the footer reads 2.4.2 and 0 crashes. The old blue PNG mipmaps are removed (minSdk 26 always resolves the adaptive icon), and docs screenshots were recaptured from 2.4.2.
 - **Android 2.4, emulator API 35 (Android 15, x86_64), build `d350de0e` (versionCode 9):** installed over 2.3 keeping settings (language, port, completed onboarding). Fresh data with app locale `fr-FR` stores `lang=fr` and shows the French first-run card; with no app locale it falls back to English; with `es-ES` it starts in Spanish. Welcome + 4-step tutorial completed in Spanish: the final step mentions `?` (Help, session summary, battery check) and GUIDE; Got it stores onboarding done and keeps the proxy active.
 - **Help and setup guide (2.4 build):** with the proxy stopped, Help shows the no-session sentence and Test connection says the proxy must be started first. With the proxy active, the session line updates live from 0; four PAC fetches leave it at `CONNECTIONS 0 · DATA 0 B`, and two proxied requests plus the Test connection end at `CONNECTIONS 3 · DATA 13 KB`; stopping and starting the proxy resets the counters to 0. Test connection reports success through `127.0.0.1:8080`; the checklist shows proxy state, local IP, notification permission and battery state. With notifications revoked the row shows Not allowed and Settings opens the app notification settings; Remove opens the battery unrestricted system screen and the row refreshes on return. Show the guide again closes Help and starts the tutorial at step 1. GUIDE shows `http://10.0.2.16:8080/proxy.pac`, COPY URL copies it, and all five languages render their own Help sentence, guide copy label and PAC URL (104 string keys per locale, no missing keys). Share opens the Android chooser with the configuration preview. With port 18099 occupied, Start shows the error and `Use 18100`; one tap fills 18100 and starts the proxy.
 - **PAC endpoint (Android 2.4 build):** `GET` and `HEAD /proxy.pac` with `Host: 10.0.2.16:8080` return 200, `application/x-ns-proxy-autoconfig; charset=utf-8` and `PROXY 10.0.2.16:8080; DIRECT` with local-name, loopback, private-range and own-address `DIRECT` exclusions. A raw request with `Host: evil"); alert(1);//` returns the script with `PROXY 127.0.0.1:8080; DIRECT`, no injected text and no duplicated host check. PAC requests are not counted in the session summary.
 - **Layout and accessibility (2.4 build):** at 360x800 dp with 3-button navigation the main screen has no scrollable node with the `?` button and GUÍA / COMPARTIR row present; the Help sheet and the guide sheet both fit at normal font without internal scrolling. At 200% font both sheets cap at screen height minus 96 dp, scroll inside and keep their actions reachable. The welcome card, tutorial transitions and animator-scale-0 flow were verified in 2.3 with the same TutorialOverlay code; the 4-step flow and updated step 4 copy were re-run in 2.4.
 - **Android runtime and power (2.4 build):** HTTP and HTTPS through the proxy return 200; HTTPS with the screen off returns 200; the 65th simultaneous connection receives `HTTP/1.1 503 Service Unavailable`; the `TetherProxy:traffic` wake lock is released after traffic stops and no new acquire happens while idle; after stopping there are 0 service records and 0 active wake locks; 0 crashes. Limits preserved: 64 connections with 503, 12 s traffic wake-lock grace, 10 minute idle tunnels, no polling, no high-performance Wi-Fi lock.
-- **Desktop Go tests:** `go vet ./...` and `go test ./...` pass for both packages, including HTTP forwarding, CONNECT echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states, wildcard port conflicts, quit signalling, the 2.4 PAC tests (served on the proxy port, Host header sanitization, not counted as a tunnel) and the `/favicon.ico` asset check.
-- **Desktop 2.4.2 portable build on Windows x64 with Chrome:** single executable, no installer, version label 2.4.2. The executable embeds the new icon (extracted from the built `.exe` to verify it) and the panel serves `/favicon.ico` with `image/x-icon` (200, valid ICO) linked from the page. At 1280x800 the panel keeps the two-column layout inside a 1040 px shell with no overflow; start/stop, exact config block copied, live switch to Spanish, language dialog and Quit app work. `GET` and `HEAD /proxy.pac` on port 8080 with `Host: 192.168.0.154:8080` return the expected script. At 390x844 and 320x568 it stays stacked in one column without horizontal overflow. Docs screenshots were recaptured from 2.4.2 at 1280x800.
-- **CI:** workflow builds Android, tests the JVM proxy core over HTTPS and runs Go vet/test/build on Ubuntu, Windows and macOS 15 Intel; see the Actions tab for the latest run.
-- **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled and built in CI, not run on those systems here; the Test connection failure branch (proxy active without internet access) was not forced on the emulator, and the Share clipboard fallback was not triggered because a chooser was present.
+- **Desktop Go tests:** `go vet ./...` and `go test ./...` pass for both packages, including HTTP forwarding, CONNECT echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states, wildcard port conflicts, quit signalling, the 2.4 PAC tests (served on the proxy port, Host header sanitization, not counted as a tunnel), the `/favicon.ico` asset check, proxy HTTP/CONNECT event callbacks (method, status, bytes, duration) and the console startup log, busy-port error log and token-protected clear endpoint.
+- **Desktop 2.5.0 portable build on Windows x64 with Chrome:** single executable, no installer, version label 2.5.0. The PE subsystem is GUI (2), so no console window is created; launched with redirected output, `-no-browser` still prints `UI_URL=...` and `-version` still prints `TetherProxy Desktop 2.5.0`. A second launch prints the same panel URL, exits immediately and leaves exactly one process running. The executable keeps the embedded icon from 2.4.2 (extracted from the built `.exe` to verify it) and the panel serves `/favicon.ico` with `image/x-icon`. The embedded console shows the startup line, proxy listening, two HTTP GET 200 lines with duration and bytes, CONNECT open and close lines with totals, and the busy-port error; labels, status words and the empty state switch between English and Spanish, CLEAR empties the log and disables itself until new activity, and new lines auto-scroll while the view is at the bottom. At 1280x800 the two-column panel plus console fits in 800 px with no page scroll or horizontal overflow; 390x844 and 320x568 have no horizontal overflow and the message column wraps. Start/stop, the exact config block copied, live language switch, language dialog, PAC `GET`/`HEAD` and Quit app work. Docs screenshots were recaptured from 2.5.0 at 1280x800.
+- **CI:** workflow builds Android, tests the JVM proxy core over HTTPS and runs Go vet/test/build on Ubuntu, Windows (with `-H=windowsgui`) and macOS 15 Intel; see the Actions tab for the latest run.
+- **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled and built in CI, not run on those systems here; a manual Explorer double-click was not recorded (the GUI subsystem was verified from the PE header and by launching the executable normally), the Test connection failure branch (proxy active without internet access) was not forced on the emulator, and the Share clipboard fallback was not triggered because a chooser was present.
 
 ## License
 

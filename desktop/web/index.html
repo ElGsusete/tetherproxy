@@ -68,6 +68,17 @@
       </div>
     </main>
 
+    <section id="console" class="console" aria-label="Console">
+      <div class="console-head">
+        <div class="console-label"><span class="glyph" aria-hidden="true">&#8250;_</span> <span id="consoleTitle">CONSOLE</span></div>
+        <div class="console-tools">
+          <span class="live"><i aria-hidden="true"></i><span id="consoleLive">LIVE</span></span>
+          <button id="consoleClear" class="console-clear" type="button">CLEAR</button>
+        </div>
+      </div>
+      <div id="consoleLog" class="console-log" role="log" aria-live="off"></div>
+    </section>
+
     <footer class="foot">
       <span id="footerProtocol">HTTP · HTTPS · CONNECT</span>
       <span id="footerVersion">__VERSION__</span>

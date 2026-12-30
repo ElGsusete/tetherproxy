@@ -37,7 +37,7 @@ New-Item -ItemType Directory -Force -Path $out, "$out\gen", "$out\classes", "$ou
 & (Join-Path $bt 'aapt2.exe') compile --dir (Join-Path $androidDir 'res') -o "$out\res.zip" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 
-& (Join-Path $bt 'aapt2.exe') link -o "$out\base.apk" -I $androidJar --manifest (Join-Path $androidDir 'AndroidManifest.xml') --java "$out\gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 11 --version-name 2.4.2 "$out\res.zip" | Out-Null
+& (Join-Path $bt 'aapt2.exe') link -o "$out\base.apk" -I $androidJar --manifest (Join-Path $androidDir 'AndroidManifest.xml') --java "$out\gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 12 --version-name 2.5.0 "$out\res.zip" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 $sources = @("$out\gen\com\gsuse\tetherproxy\R.java") + (Get-ChildItem (Join-Path $androidDir 'src') -Recurse -Filter *.java | ForEach-Object FullName)

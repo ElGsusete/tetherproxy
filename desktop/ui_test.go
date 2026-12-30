@@ -319,3 +319,74 @@ func TestQuitEndpointSignalsApp(t *testing.T) {
 		t.Fatal("quit signal was not sent")
 	}
 }
+
+func TestConsoleLogAndClear(t *testing.T) {
+	app, ui, base := newTestUI(t, "2.5.0")
+	app.LogStartup(ui.DisplayAddr())
+
+	_, state := apiRequest(t, "GET", base+"/api/state", ui.token, nil)
+	log, ok := state["log"].([]any)
+	if !ok || len(log) != 1 {
+		t.Fatalf("expected one startup log entry: %#v", state["log"])
+	}
+	first := log[0].(map[string]any)
+	if first["kind"] != "app" || first["target"] != "TetherProxy Desktop 2.5.0" || first["detail"] != ui.DisplayAddr() {
+		t.Fatalf("unexpected startup entry: %#v", first)
+	}
+
+	port := freePort(t)
+	resp, body := apiRequest(t, "POST", base+"/api/start", ui.token, map[string]any{"port": port})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("start failed: %d %#v", resp.StatusCode, body)
+	}
+	log, _ = body["log"].([]any)
+	if len(log) != 2 {
+		t.Fatalf("expected startup and start entries: %#v", body["log"])
+	}
+	start := log[1].(map[string]any)
+	if start["kind"] != "proxy" || start["action"] != "start" || start["target"] != fmt.Sprintf("127.0.0.1:%d", port) {
+		t.Fatalf("unexpected proxy start entry: %#v", start)
+	}
+
+	resp, _ = apiRequest(t, "POST", base+"/api/console/clear", "", map[string]any{})
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("clear without token: got %d, want 401", resp.StatusCode)
+	}
+	resp, body = apiRequest(t, "POST", base+"/api/console/clear", ui.token, map[string]any{})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("clear failed: %d %#v", resp.StatusCode, body)
+	}
+	if log, ok = body["log"].([]any); !ok || len(log) != 0 {
+		t.Fatalf("expected empty log after clear: %#v", body["log"])
+	}
+
+	resp, body = apiRequest(t, "POST", base+"/api/stop", ui.token, map[string]any{})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("stop failed: %d %#v", resp.StatusCode, body)
+	}
+	log, _ = body["log"].([]any)
+	if len(log) != 1 {
+		t.Fatalf("expected one stop entry: %#v", body["log"])
+	}
+	stop := log[0].(map[string]any)
+	if stop["kind"] != "proxy" || stop["action"] != "stop" {
+		t.Fatalf("unexpected proxy stop entry: %#v", stop)
+	}
+
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer occupied.Close()
+	busyPort := occupied.Addr().(*net.TCPAddr).Port
+	resp, _ = apiRequest(t, "POST", base+"/api/start", ui.token, map[string]any{"port": busyPort})
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("busy start: got %d, want 409", resp.StatusCode)
+	}
+	_, state = apiRequest(t, "GET", base+"/api/state", ui.token, nil)
+	log = state["log"].([]any)
+	last := log[len(log)-1].(map[string]any)
+	if last["kind"] != "error" || last["action"] != "port_busy" || last["target"] != fmt.Sprintf("%d", busyPort) {
+		t.Fatalf("unexpected busy entry: %#v", last)
+	}
+}

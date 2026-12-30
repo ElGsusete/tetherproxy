@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"net"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,19 +24,33 @@ func (e *APIError) Error() string {
 	return e.Code
 }
 
+// LogEntry is one line of the in-memory desktop console.
+type LogEntry struct {
+	Seq    int64  `json:"seq"`
+	Time   string `json:"time"`
+	Kind   string `json:"kind"`
+	Action string `json:"action,omitempty"`
+	Target string `json:"target"`
+	Result string `json:"result,omitempty"`
+	Detail string `json:"detail,omitempty"`
+}
+
 // State is the snapshot the web panel renders.
 type State struct {
-	OK             bool     `json:"ok"`
-	Running        bool     `json:"running"`
-	Port           int      `json:"port"`
-	ActivePort     int      `json:"activePort"`
-	Addresses      []string `json:"addresses"`
-	Lang           string   `json:"lang"`
-	Version        string   `json:"version"`
-	Host           string   `json:"host"`
-	IdleMinutes    int      `json:"idleMinutes"`
-	MaxConnections int      `json:"maxConnections"`
+	OK             bool       `json:"ok"`
+	Running        bool       `json:"running"`
+	Port           int        `json:"port"`
+	ActivePort     int        `json:"activePort"`
+	Addresses      []string   `json:"addresses"`
+	Lang           string     `json:"lang"`
+	Version        string     `json:"version"`
+	Host           string     `json:"host"`
+	IdleMinutes    int        `json:"idleMinutes"`
+	MaxConnections int        `json:"maxConnections"`
+	Log            []LogEntry `json:"log"`
 }
+
+const maxLogEntries = 120
 
 // App owns the proxy process, the persistent settings and the quit signal.
 type App struct {
@@ -47,6 +64,8 @@ type App struct {
 	lang       string
 	srv        *proxy.Server
 	quit       func()
+	log        []LogEntry
+	logSeq     int64
 }
 
 func NewApp(version, host, configPath string) *App {
@@ -92,6 +111,7 @@ func (a *App) state() State {
 		activePort = a.activePort
 	}
 	lang := a.lang
+	logCopy := append([]LogEntry{}, a.log...)
 	a.mu.Unlock()
 
 	return State{
@@ -105,7 +125,85 @@ func (a *App) state() State {
 		Host:           a.host,
 		IdleMinutes:    int(proxy.DefaultIdleTimeout / time.Minute),
 		MaxConnections: proxy.MaxConcurrent,
+		Log:            logCopy,
 	}
+}
+
+func (a *App) appendLog(entry LogEntry) {
+	a.mu.Lock()
+	a.appendLogLocked(entry)
+	a.mu.Unlock()
+}
+
+func (a *App) appendLogLocked(entry LogEntry) {
+	a.logSeq++
+	entry.Seq = a.logSeq
+	if entry.Time == "" {
+		entry.Time = time.Now().Format("15:04:05")
+	}
+	a.log = append(a.log, entry)
+	if len(a.log) > maxLogEntries {
+		a.log = append([]LogEntry{}, a.log[len(a.log)-maxLogEntries:]...)
+	}
+}
+
+// LogStartup adds the first console line with the version and the local panel address.
+func (a *App) LogStartup(panelAddr string) {
+	a.appendLog(LogEntry{Kind: "app", Target: "TetherProxy Desktop " + a.version, Detail: panelAddr})
+}
+
+// ClearLog empties the in-memory console and returns the fresh state.
+func (a *App) ClearLog() State {
+	a.mu.Lock()
+	a.log = nil
+	a.mu.Unlock()
+	return a.state()
+}
+
+func (a *App) onProxyEvent(ev proxy.Event) {
+	switch ev.Kind {
+	case "http":
+		result := ""
+		if ev.Status > 0 {
+			result = strconv.Itoa(ev.Status)
+		}
+		a.appendLog(LogEntry{
+			Kind:   "http",
+			Action: ev.Method,
+			Target: ev.Target,
+			Result: result,
+			Detail: formatDuration(ev.Duration) + " · " + formatBytes(ev.Bytes),
+		})
+	case "connect":
+		detail := ""
+		if ev.Phase == "close" {
+			detail = formatBytes(ev.Bytes) + " · " + formatDuration(ev.Duration)
+		}
+		a.appendLog(LogEntry{Kind: "connect", Action: ev.Phase, Target: ev.Target, Detail: detail})
+	}
+}
+
+func formatBytes(n int64) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d B", n)
+	}
+	if n < 1024*1024 {
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
+}
+
+func formatDuration(d time.Duration) string {
+	if d < time.Second {
+		return fmt.Sprintf("%d ms", d.Milliseconds())
+	}
+	seconds := d.Seconds()
+	if seconds < 60 {
+		text := strings.TrimSuffix(strconv.FormatFloat(seconds, 'f', 1, 64), ".0")
+		return text + " s"
+	}
+	minutes := int(seconds) / 60
+	return fmt.Sprintf("%d min %d s", minutes, int(seconds)%60)
 }
 
 func (a *App) State() State {
@@ -122,8 +220,9 @@ func (a *App) Start(port int) (State, *APIError) {
 		a.mu.Unlock()
 		return a.state(), nil
 	}
-	server := proxy.New(proxy.Config{Host: a.host, Port: port})
+	server := proxy.New(proxy.Config{Host: a.host, Port: port, OnEvent: a.onProxyEvent})
 	if err := server.Start(); err != nil {
+		a.appendLogLocked(LogEntry{Kind: "error", Action: "port_busy", Target: strconv.Itoa(port)})
 		a.mu.Unlock()
 		return State{}, &APIError{Code: "port_busy", Port: port}
 	}
@@ -131,6 +230,7 @@ func (a *App) Start(port int) (State, *APIError) {
 	a.port = port
 	a.activePort = port
 	a.persistLocked()
+	a.appendLogLocked(LogEntry{Kind: "proxy", Action: "start", Target: net.JoinHostPort(a.host, strconv.Itoa(port))})
 	a.mu.Unlock()
 	return a.state(), nil
 }
@@ -138,8 +238,10 @@ func (a *App) Start(port int) (State, *APIError) {
 func (a *App) Stop() State {
 	a.mu.Lock()
 	if a.srv != nil {
+		port := a.activePort
 		a.srv.Stop()
 		a.srv = nil
+		a.appendLogLocked(LogEntry{Kind: "proxy", Action: "stop", Target: net.JoinHostPort(a.host, strconv.Itoa(port))})
 	}
 	a.mu.Unlock()
 	return a.state()

@@ -34,7 +34,12 @@
     langTitle: document.getElementById("langTitle"),
     langSubtitle: document.getElementById("langSubtitle"),
     langClose: document.getElementById("langClose"),
-    langList: document.getElementById("langList")
+    langList: document.getElementById("langList"),
+    consoleSection: document.getElementById("console"),
+    consoleTitle: document.getElementById("consoleTitle"),
+    consoleLive: document.getElementById("consoleLive"),
+    consoleClear: document.getElementById("consoleClear"),
+    consoleLog: document.getElementById("consoleLog")
   };
 
   var state = {
@@ -48,10 +53,13 @@
     addresses: [],
     lang: "en",
     error: null,
-    retry: null
+    retry: null,
+    log: []
   };
 
   var copyResetTimer = null;
+  var lastConsoleKey = "";
+  var consoleRendered = false;
 
   function strings() {
     return I18N.strings[state.lang] || I18N.strings.en;
@@ -97,6 +105,7 @@
     if (data.lang && I18N.strings[data.lang]) {
       state.lang = data.lang;
     }
+    state.log = Array.isArray(data.log) ? data.log : [];
   }
 
   function configBlock() {
@@ -134,6 +143,10 @@
     el.retryBtn.textContent = s.error_retry;
     el.quitBtn.textContent = s.btn_quit;
     el.copyBtn.setAttribute("aria-label", s.config_copy + " " + s.config_title);
+    el.consoleTitle.textContent = s.console_title;
+    el.consoleLive.textContent = s.console_live;
+    el.consoleClear.textContent = s.console_clear;
+    el.consoleSection.setAttribute("aria-label", s.console_title);
 
     if (!state.busy) {
       el.toggleBtn.textContent = state.running ? s.btn_stop : s.btn_start;
@@ -159,9 +172,136 @@
     return t("error_http");
   }
 
+  function makeSpan(parent, className, text) {
+    var node = document.createElement("span");
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    parent.appendChild(node);
+    return node;
+  }
+
+  function consoleTag(entry) {
+    var s = strings();
+    if (entry.kind === "app") {
+      return { text: s.console_kind_start, hot: true };
+    }
+    if (entry.kind === "proxy") {
+      return { text: "PROXY", hot: true };
+    }
+    if (entry.kind === "http") {
+      return { text: String(entry.action || "GET").toUpperCase(), hot: false };
+    }
+    if (entry.kind === "connect") {
+      return { text: "CONNECT", hot: false };
+    }
+    if (entry.kind === "error") {
+      return { text: s.console_kind_error, hot: true };
+    }
+    return { text: String(entry.kind || "").toUpperCase(), hot: false };
+  }
+
+  function renderConsole() {
+    var s = strings();
+    var log = state.log || [];
+    var offline = state.quit || (!state.loaded && !!state.error);
+    el.consoleSection.classList.toggle("offline", offline);
+    el.consoleClear.disabled = offline || !!state.busy || log.length === 0;
+
+    var key = state.lang + "|" + JSON.stringify(log);
+    if (key === lastConsoleKey) {
+      return;
+    }
+    lastConsoleKey = key;
+
+    var nearBottom = true;
+    if (consoleRendered) {
+      nearBottom = el.consoleLog.scrollHeight - el.consoleLog.scrollTop - el.consoleLog.clientHeight < 28;
+    }
+    el.consoleLog.textContent = "";
+
+    if (!log.length) {
+      var emptyRow = document.createElement("div");
+      emptyRow.className = "cl empty";
+      makeSpan(emptyRow, "ts", "--:--:--");
+      makeSpan(emptyRow, "tag", "·");
+      makeSpan(emptyRow, "msg", s.console_empty);
+      el.consoleLog.appendChild(emptyRow);
+    } else {
+      log.forEach(function (entry) {
+        var row = document.createElement("div");
+        row.className = "cl";
+        makeSpan(row, "ts", entry.time || "");
+        var tagInfo = consoleTag(entry);
+        makeSpan(row, "tag" + (tagInfo.hot ? " tag-hot" : ""), tagInfo.text);
+        var msg = document.createElement("span");
+        msg.className = "msg";
+
+        if (entry.kind === "app") {
+          var title = document.createElement("b");
+          title.textContent = entry.target || "";
+          msg.appendChild(title);
+          if (entry.detail) {
+            makeSpan(msg, "extra", s.console_panel + " " + entry.detail);
+          }
+        } else if (entry.kind === "proxy") {
+          var verb = entry.action === "stop" ? s.console_stopped : s.console_listening;
+          msg.appendChild(document.createTextNode(verb + " "));
+          var hostPort = document.createElement("b");
+          hostPort.textContent = entry.target || "";
+          msg.appendChild(hostPort);
+        } else if (entry.kind === "http") {
+          var url = document.createElement("b");
+          url.textContent = entry.target || "";
+          msg.appendChild(url);
+          if (entry.result) {
+            var code = parseInt(entry.result, 10);
+            var cls = !isNaN(code) && code >= 400 ? "bad" : "ok";
+            makeSpan(msg, cls, entry.result);
+          }
+          if (entry.detail) {
+            makeSpan(msg, "extra", entry.detail);
+          }
+        } else if (entry.kind === "connect") {
+          var connectTarget = document.createElement("b");
+          connectTarget.textContent = entry.target || "";
+          msg.appendChild(connectTarget);
+          var label = entry.action === "open" ? s.console_open : (entry.action === "close" ? s.console_closed : s.console_failed);
+          var labelClass = entry.action === "open" ? "ok" : (entry.action === "close" ? "done" : "bad");
+          makeSpan(msg, labelClass, label);
+          if (entry.detail) {
+            makeSpan(msg, "extra", entry.detail);
+          }
+        } else if (entry.kind === "error") {
+          msg.className = "msg error";
+          var portNumber = parseInt(entry.target, 10);
+          if (entry.action === "port_busy" && !isNaN(portNumber)) {
+            msg.textContent = format("error_port_busy", portNumber);
+          } else {
+            msg.textContent = entry.target || s.console_kind_error;
+          }
+        } else {
+          msg.textContent = entry.target || "";
+        }
+
+        row.appendChild(msg);
+        el.consoleLog.appendChild(row);
+      });
+    }
+
+    if (!consoleRendered || nearBottom) {
+      el.consoleLog.scrollTop = el.consoleLog.scrollHeight;
+    }
+    consoleRendered = true;
+  }
+
   function render() {
     localize();
     var s = strings();
+    renderConsole();
 
     el.segments.classList.toggle("active", state.running);
     el.linkStrip.classList.toggle("active", state.running);
@@ -406,6 +546,29 @@
     });
   }
 
+  function clearConsole() {
+    if (state.busy || state.quit || !state.loaded) {
+      return;
+    }
+    api("/api/console/clear", {}).then(function (data) {
+      applyState(data);
+      render();
+    }).catch(function () {});
+  }
+
+  function refreshState() {
+    if (document.visibilityState !== "visible" || state.quit || state.busy || !state.loaded) {
+      return;
+    }
+    api("/api/state").then(function (data) {
+      if (state.busy || state.quit) {
+        return;
+      }
+      applyState(data);
+      render();
+    }).catch(function () {});
+  }
+
   function onRetry() {
     var retry = state.retry;
     if (typeof retry === "function") {
@@ -534,7 +697,9 @@
   el.copyBtn.addEventListener("click", copyConfig);
   el.quitBtn.addEventListener("click", quitApp);
   el.retryBtn.addEventListener("click", onRetry);
+  el.consoleClear.addEventListener("click", clearConsole);
 
   render();
   loadState();
+  setInterval(refreshState, 1000);
 })();

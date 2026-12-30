@@ -25,11 +25,23 @@ const (
 
 var errHeaderTooLarge = errors.New("header too large")
 
+// Event describes proxied activity for optional local console logging.
+type Event struct {
+	Kind     string        // "http" or "connect"
+	Method   string        // HTTP method for Kind == "http"
+	Target   string        // URL for HTTP, host:port for CONNECT
+	Status   int           // HTTP response status when known
+	Phase    string        // CONNECT phase: "open", "close" or "error"
+	Bytes    int64         // response bytes or total tunnel bytes
+	Duration time.Duration // elapsed time for the request or tunnel
+}
+
 type Config struct {
 	Host          string
 	Port          int
 	IdleTimeout   time.Duration
 	MaxConcurrent int
+	OnEvent       func(Event)
 }
 
 type Server struct {
@@ -101,6 +113,12 @@ func (s *Server) Stop() {
 func (s *Server) Running() bool { return s.running.Load() }
 func (s *Server) Port() int     { return s.cfg.Port }
 func (s *Server) Host() string  { return s.cfg.Host }
+
+func (s *Server) emit(ev Event) {
+	if s.cfg.OnEvent != nil {
+		s.cfg.OnEvent(ev)
+	}
+}
 
 func (s *Server) track(c net.Conn) {
 	s.mu.Lock()
@@ -198,6 +216,7 @@ func readHeaders(c net.Conn) ([]byte, []byte, error) {
 }
 
 func (s *Server) handleConnect(client net.Conn, target string, rest []byte) {
+	started := time.Now()
 	host, port, ok := splitHostPort(target, 443)
 	if !ok || (port == s.cfg.Port && isLocalHostName(host)) {
 		sendError(client, 400, "Bad Request")
@@ -206,6 +225,7 @@ func (s *Server) handleConnect(client net.Conn, target string, rest []byte) {
 	upstream, err := connectUpstream(host, port, 30*time.Second)
 	if err != nil {
 		sendError(client, 502, "Bad Gateway")
+		s.emit(Event{Kind: "connect", Target: target, Phase: "error", Duration: time.Since(started)})
 		return
 	}
 	defer upstream.Close()
@@ -214,15 +234,18 @@ func (s *Server) handleConnect(client net.Conn, target string, rest []byte) {
 	if _, err := io.WriteString(client, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
 		return
 	}
+	s.emit(Event{Kind: "connect", Target: target, Phase: "open"})
 	if len(rest) > 0 {
 		if _, err := upstream.Write(rest); err != nil {
 			return
 		}
 	}
-	relay(client, upstream, s.cfg.IdleTimeout)
+	bytes := relay(client, upstream, s.cfg.IdleTimeout)
+	s.emit(Event{Kind: "connect", Target: target, Phase: "close", Bytes: bytes, Duration: time.Since(started)})
 }
 
 func (s *Server) handleHTTP(client net.Conn, method, target, version string, headers [][2]string, rest []byte) {
+	started := time.Now()
 	rawURL := target
 	if strings.HasPrefix(target, "/") {
 		hostHeader := headerValue(headers, "Host")
@@ -261,6 +284,7 @@ func (s *Server) handleHTTP(client net.Conn, method, target, version string, hea
 	if u.RawQuery != "" {
 		path += "?" + u.RawQuery
 	}
+	logTarget := "http://" + u.Host + path
 
 	hasUpgrade := false
 	for _, h := range headers {
@@ -294,6 +318,7 @@ func (s *Server) handleHTTP(client net.Conn, method, target, version string, hea
 	upstream, err := connectUpstream(host, port, 30*time.Second)
 	if err != nil {
 		sendError(client, 502, "Bad Gateway")
+		s.emit(Event{Kind: "http", Method: method, Target: logTarget, Status: 502, Duration: time.Since(started)})
 		return
 	}
 	defer upstream.Close()
@@ -314,23 +339,90 @@ func (s *Server) handleHTTP(client net.Conn, method, target, version string, hea
 			return
 		}
 	}
-	relay(client, upstream, s.cfg.IdleTimeout)
+	status, bytes := relayHTTP(client, upstream, s.cfg.IdleTimeout)
+	s.emit(Event{Kind: "http", Method: method, Target: logTarget, Status: status, Bytes: bytes, Duration: time.Since(started)})
 }
 
-func relay(client, upstream net.Conn, idle time.Duration) {
+func relay(client, upstream net.Conn, idle time.Duration) int64 {
+	var total atomic.Int64
+	done := make(chan struct{})
+	go func() {
+		total.Add(copyDir(upstream, client, idle))
+		close(done)
+	}()
+	total.Add(copyDir(client, upstream, idle))
+	_ = client.Close()
+	_ = upstream.Close()
+	<-done
+	return total.Load()
+}
+
+// relayHTTP forwards an HTTP exchange and returns the upstream status code and
+// the number of response bytes written back to the client.
+func relayHTTP(client, upstream net.Conn, idle time.Duration) (int, int64) {
 	done := make(chan struct{})
 	go func() {
 		copyDir(upstream, client, idle)
 		close(done)
 	}()
-	copyDir(client, upstream, idle)
+	buf := make([]byte, 32*1024)
+	var status int
+	var total int64
+	var statusBuf []byte
+	parsed := false
+	for {
+		if idle > 0 {
+			_ = upstream.SetReadDeadline(time.Now().Add(idle))
+		}
+		n, err := upstream.Read(buf)
+		if n > 0 {
+			if !parsed {
+				statusBuf = append(statusBuf, buf[:n]...)
+				if idx := bytes.IndexByte(statusBuf, '\n'); idx >= 0 {
+					status = parseStatusLine(string(statusBuf[:idx]))
+					parsed = true
+					statusBuf = nil
+				} else if len(statusBuf) > 1024 {
+					parsed = true
+					statusBuf = nil
+				}
+			}
+			if _, werr := client.Write(buf[:n]); werr != nil {
+				break
+			}
+			total += int64(n)
+		}
+		if err != nil {
+			break
+		}
+	}
+	if tc, ok := client.(*net.TCPConn); ok {
+		_ = tc.CloseWrite()
+	} else {
+		_ = client.Close()
+	}
 	_ = client.Close()
 	_ = upstream.Close()
 	<-done
+	return status, total
 }
 
-func copyDir(dst, src net.Conn, idle time.Duration) {
+func parseStatusLine(line string) int {
+	line = strings.TrimRight(line, "\r")
+	parts := strings.Fields(line)
+	if len(parts) < 2 || !strings.HasPrefix(parts[0], "HTTP/") {
+		return 0
+	}
+	code, err := strconv.Atoi(parts[1])
+	if err != nil || code < 100 || code > 599 {
+		return 0
+	}
+	return code
+}
+
+func copyDir(dst, src net.Conn, idle time.Duration) int64 {
 	buf := make([]byte, 32*1024)
+	var total int64
 	for {
 		if idle > 0 {
 			_ = src.SetReadDeadline(time.Now().Add(idle))
@@ -340,6 +432,7 @@ func copyDir(dst, src net.Conn, idle time.Duration) {
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				break
 			}
+			total += int64(n)
 		}
 		if err != nil {
 			break
@@ -350,6 +443,7 @@ func copyDir(dst, src net.Conn, idle time.Duration) {
 	} else {
 		_ = dst.Close()
 	}
+	return total
 }
 
 func headerValue(headers [][2]string, name string) string {

@@ -95,4 +95,8 @@ jobs:
         run: go test ./...
 
       - name: Build
-        run: go build -trimpath -ldflags "-s -w -X main.version=2.4.2" -o TetherProxy-desktop .
+        shell: bash
+        run: |
+          extra=""
+          if [ "$RUNNER_OS" = "Windows" ]; then extra="-H=windowsgui"; fi
+          go build -trimpath -ldflags "-s -w $extra -X main.version=2.5.0" -o TetherProxy-desktop .

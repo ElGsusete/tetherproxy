@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -326,5 +327,125 @@ func TestConcurrentRequests(t *testing.T) {
 	close(errs)
 	for err := range errs {
 		t.Fatal(err)
+	}
+}
+
+func TestEventCallbacksForHTTPAndConnect(t *testing.T) {
+	events := make(chan Event, 32)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "hello events")
+	}))
+	defer upstream.Close()
+
+	port := freePort(t)
+	server := New(Config{
+		Host:        "127.0.0.1",
+		Port:        port,
+		IdleTimeout: time.Second,
+		OnEvent:     func(ev Event) { events <- ev },
+	})
+	if err := server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(server.Stop)
+
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+	resp, err := client.Get(upstream.URL + "/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(body) != "hello events" {
+		t.Fatalf("unexpected response: %d %q", resp.StatusCode, string(body))
+	}
+
+	var httpEvent Event
+	waitEvents(t, events, 2*time.Second, func(ev Event) bool {
+		if ev.Kind == "http" {
+			httpEvent = ev
+			return true
+		}
+		return false
+	})
+	if httpEvent.Method != http.MethodGet || httpEvent.Status != http.StatusOK || httpEvent.Bytes <= 0 || httpEvent.Duration <= 0 {
+		t.Fatalf("unexpected http event: %+v", httpEvent)
+	}
+	if !strings.Contains(httpEvent.Target, "/events") || !strings.HasPrefix(httpEvent.Target, "http://") {
+		t.Fatalf("unexpected http target: %q", httpEvent.Target)
+	}
+
+	echoLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer echoLn.Close()
+	go func() {
+		for {
+			c, err := echoLn.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				_, _ = io.Copy(c, c)
+			}(c)
+		}
+	}()
+
+	conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", echoLn.Addr().String(), echoLn.Addr().String())
+	br := bufio.NewReader(conn)
+	line, err := br.ReadString('\n')
+	if err != nil || !strings.Contains(line, "200") {
+		t.Fatalf("connect failed: %q %v", line, err)
+	}
+	for {
+		l, _ := br.ReadString('\n')
+		if l == "\r\n" || l == "" {
+			break
+		}
+	}
+	_, _ = conn.Write([]byte("ping"))
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(br, buf); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+
+	var hasOpen, hasClose bool
+	waitEvents(t, events, 2*time.Second, func(ev Event) bool {
+		if ev.Kind != "connect" || ev.Target != echoLn.Addr().String() {
+			return false
+		}
+		if ev.Phase == "open" {
+			hasOpen = true
+		}
+		if ev.Phase == "close" {
+			hasClose = true
+			if ev.Bytes < 8 || ev.Duration <= 0 {
+				t.Fatalf("unexpected connect close event: %+v", ev)
+			}
+		}
+		return hasOpen && hasClose
+	})
+}
+
+func waitEvents(t *testing.T, events <-chan Event, timeout time.Duration, match func(Event) bool) {
+	t.Helper()
+	deadline := time.After(timeout)
+	for {
+		select {
+		case ev := <-events:
+			if match(ev) {
+				return
+			}
+		case <-deadline:
+			t.Fatal("timed out waiting for proxy events")
+		}
 	}
 }
