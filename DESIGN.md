@@ -10,9 +10,18 @@
 
 ## Identity
 
-The product is a tether between two machines. The motif is a straight patch link: two square nodes joined by a straight line. It is filled orange when the proxy is active and hairline outlined when stopped. The same motif, segmented status bar and typographic voice appear on Android and on the desktop panel.
+The product is a tether between two machines. The motif is a straight patch link: two square nodes joined by a straight line. It is filled orange when the proxy is active and hairline outlined when stopped. The same motif, segmented status bar and typographic voice appear on Android and on the desktop panel. From 2.4.1 the app icon is that link inside an open cream frame.
 
-The launcher icon is unchanged from earlier releases. No new logo asset was created.
+## App icon (2.4.1)
+
+Until 2.4 the launcher icon was the old blue rounded square with two white swap arrows, the last piece left from before the Signal Dark direction. An explicit approval in 2.4.1 replaced it with the "open frame" design chosen from a round of mockups: four cream corner brackets (`#F4EDDD`, 3 dp stroke, 9 dp arms) framing the orange link (`#F2A33A`: a 6 dp line with two 12 dp square nodes) on the warm black background (`#12110F`). In the 108 dp adaptive layer the brackets span 52 x 28 dp and the link 42 x 12 dp, all inside the 66 dp safe circle. The drawable palette is exactly the UI palette: no gradients, no shadows and no blue.
+
+- **Why an open frame and not a closed one:** the closed frame of the first C direction read like a picture or a banknote. Keeping only the four corners preserves the "enclosing patch strip" reference from the panel while letting the link breathe; the link stays the dominant shape at 28 px and the brackets read as a frame around it.
+- **Why cream brackets and an orange link:** the accent stays reserved for the signal, as on the main screen, while cream is the structural ink. An all-orange link plus frame lost that two-level hierarchy and felt like a generic link glyph.
+- **Themed icons:** a `<monochrome>` layer repeats the same silhouette in one color so Android 13+ can tint it with the user's wallpaper palette. Link, nodes and brackets all survive because none depends on color to be told apart.
+- **Notification icon:** `ic_stat_proxy` is the same silhouette adapted to 24 dp (1.8 dp bracket stroke, 4.4 dp nodes, 2 dp line), so the status bar and the notification match the launcher.
+- **Desktop:** the Windows `.exe` embeds the same icon as a rounded-square badge from 16 to 256 px (`desktop/rsrc_windows_amd64.syso`, small sizes get a slightly bolder bracket stroke), and the local panel serves the same artwork as `favicon.ico` (the previous 204 placeholder is gone). Linux and macOS builds stay portable and ignore the Windows resource.
+- **Cleanup:** the five old blue PNG mipmaps were removed because minSdk 26 always resolves the adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` with background, foreground and monochrome layers). `docs/icon.svg` and `docs/icon.png` are the reference artwork.
 
 ## Palette
 

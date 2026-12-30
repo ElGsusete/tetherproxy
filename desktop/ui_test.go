@@ -131,6 +131,19 @@ func TestIndexTokenInjectionAndStaticAssets(t *testing.T) {
 		}
 	}
 
+	resp, err = http.Get(base + "/favicon.ico")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ico, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/x-icon" {
+		t.Fatalf("favicon: status=%d type=%q", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	if len(ico) < 6 || ico[0] != 0 || ico[1] != 0 || ico[2] != 1 || ico[3] != 0 {
+		t.Fatalf("favicon is not an ICO file: % x", ico[:min(len(ico), 8)])
+	}
+
 	for _, missing := range []string{"/nope", "/fonts/missing.ttf", "/fonts/..%2fapp.js"} {
 		resp, err := http.Get(base + missing)
 		if err != nil {

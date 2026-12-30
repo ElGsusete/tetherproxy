@@ -2,15 +2,18 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <group
-        android:pivotX="12"
-        android:pivotY="12"
-        android:scaleX="0.55"
-        android:scaleY="0.55">
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z" />
-    </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open frame: four cream corner brackets around the link -->
+    <path
+        android:pathData="M28,49 L28,40 L37,40 M80,49 L80,40 L71,40 M28,59 L28,68 L37,68 M80,59 L80,68 L71,68"
+        android:strokeColor="#F4EDDD"
+        android:strokeWidth="3"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:fillColor="#00000000" />
+    <!-- Link: orange line with two square nodes -->
+    <path
+        android:fillColor="#F2A33A"
+        android:pathData="M39,51h30v6h-30z M33,48h12v12h-12z M63,48h12v12h-12z" />
 </vector>

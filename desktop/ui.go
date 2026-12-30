@@ -80,7 +80,7 @@ func (u *UIServer) routes() http.Handler {
 	mux.HandleFunc("GET /i18n.js", u.handleStatic)
 	mux.HandleFunc("GET /fonts/{name}", u.handleFont)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
+		u.serveAsset(w, r, "favicon.ico")
 	})
 	mux.HandleFunc("GET /api/state", u.requireToken(u.handleState))
 	mux.HandleFunc("POST /api/start", u.requireToken(u.handleStart))
@@ -142,6 +142,8 @@ func contentTypeFor(name string) string {
 		return "text/javascript; charset=utf-8"
 	case ".ttf":
 		return "font/ttf"
+	case ".ico":
+		return "image/x-icon"
 	default:
 		return "application/octet-stream"
 	}
