@@ -44,4 +44,15 @@
     <string name="notif_no_network">Port %1$d · kein lokales Netzwerk</string>
     <string name="notif_no_network_big">Verbinde das Telefon mit WLAN oder aktiviere den Hotspot.</string>
     <string name="notif_stop">Stoppen</string>
+
+    <string name="tutorial_counter">SCHRITT %1$d VON %2$d</string>
+    <string name="tutorial_skip_desc">Anleitung überspringen</string>
+    <string name="tutorial_start_title">Proxy starten</string>
+    <string name="tutorial_start_body">Diese Schaltfläche startet den Proxy auf Port 8080. Tippe darauf, um fortzufahren. Wenn Android nach der Benachrichtigungsberechtigung fragt, tippe auf Zulassen.</string>
+    <string name="tutorial_start_error">Der Port konnte nicht geöffnet werden. Tippe auf die Schaltfläche, um es erneut zu versuchen, oder schließe die Anleitung mit dem X.</string>
+    <string name="tutorial_copy_title">Konfiguration kopieren</string>
+    <string name="tutorial_copy_body">Der Proxy läuft. Diese Schaltfläche kopiert die drei Zeilen, die dein Laptop braucht. Tippe darauf, um fortzufahren.</string>
+    <string name="tutorial_done_title">Alles bereit</string>
+    <string name="tutorial_done_body">Füge den kopierten Block im Terminal des Laptops oder in den Proxy-Einstellungen deiner Apps ein, im selben WLAN. Du kannst die App schließen: Der Proxy bleibt aktiv. Entferne für lange Sitzungen die Akkulimits in der Zeile Akku.</string>
+    <string name="tutorial_done">Verstanden</string>
 </resources>

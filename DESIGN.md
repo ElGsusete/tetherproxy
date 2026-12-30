@@ -73,6 +73,8 @@ One column, always:
 5. **Settings rows:** `PORT` with a large mono editable value, then `BATTERY` (Android) or `APP` (desktop) with an underlined action. On desktop the port input grows an orange underline on focus.
 6. **Footer:** protocol list and version in faint mono.
 
+The column was tightened in 2.1 so the full screen fits a 360x800 dp phone with 3-button navigation without scrolling: 16 dp top and 12 dp bottom padding, 24 dp before the status meta, a 54 dp CTA, 18 dp before the patch link, and 12 dp before the footer. The ScrollView stays for 200% font size and shorter screens, with overscroll glow disabled so it never nudges when the content already fits.
+
 No cards, no shadows, no gradients, no glass, no rounded pills and no repeated panels. UI corners are square so the layout reads as a patch panel; only the system notification and Android's native ripple keep platform shapes.
 
 Why these choices:
@@ -83,6 +85,18 @@ Why these choices:
 - Editorially separated config block instead of a card: gives the exact copy target a distinct band without stacking containers.
 - Underlined mono actions instead of filled secondary buttons: keeps the orange Start button as the only filled action when stopped.
 - Hairline rows instead of stacked cards: port and battery/app are secondary utilities and should read after status and config.
+
+## First-run interactive guide (Android)
+
+The first time the app opens (including once after updating to 2.1), a coaching overlay is drawn on top of the real screen instead of a modal with pages of text. The rest of the screen is dimmed with warm black at 80% (`#0D0C0A` at 80% alpha) and only the control that matters is cut out and outlined in 2 dp of orange (`accent_fill`).
+
+- **Step 1 of 3:** highlights the real **Start proxy** button. The tooltip explains that this button starts the proxy on port 8080 and mentions the notification permission. Only that button and the tooltip's close X respond; the rest of the screen is locked. Tapping the highlighted button triggers the real click, so the proxy actually starts and the system notification permission flow runs if needed. The guide advances when the service reports that it is running. If the port fails, the tooltip shows the error and re-enables the retry on the same button.
+- **Step 2 of 3:** highlights the real **Copy** action once the proxy is active. Tapping it performs the real copy and advances immediately.
+- **Step 3 of 3:** highlights the patch link as the result. The tooltip says where to paste the copied block (laptop terminal or app proxy settings), that the app can be closed while the proxy keeps running, and where battery limits are removed. **Got it** closes the guide and stores the local flag. The close X or system Back skips at any time and also stores the flag.
+
+Why this shape: the product is two taps and one paste; a person learns it by doing those taps on the real controls, not by reading a manual. The scrim and the orange cutout are the same signal-lamp idea as the main screen. No file names or local helper scripts appear in the copy; the tooltip only names real labels from the public app.
+
+The tooltip uses the surface sheet (`bg_sheet`), Plex Mono 10 sp for the step counter, Plex Sans 19 sp bold for the title, Plex Sans 14 sp for the body, and a 48 dp orange button only on the final step. Its position flips below or above the cutout depending on free space; when even the larger side is too small (for example at 200% font), the tooltip caps its height and only the title and body scroll, keeping the close X and final button visible. It is placed with a 14 dp gap so it never covers the highlighted control.
 
 ## States
 
@@ -96,7 +110,7 @@ Why these choices:
 ## Language and accessibility
 
 - Five locales: English (default), Español, Français, Deutsch, Português. Android keeps the flag picker in a dialog sheet; desktop uses an accessible modal with the same flags, native names and check mark. Both persist the choice.
-- Android: minimum 48 dp touch targets, content descriptions on icon-only controls, dialog closes with Back, system font scale tested at 200%, scroll view contains all content.
+- Android: 44 to 54 dp touch targets, content descriptions on icon-only controls, language dialog closes with Back, system font scale tested at 200%, scroll view contains all content. The interactive guide exposes the highlighted target and step text through the overlay's accessibility click, keeps the close X as a 44 dp labelled control, announces each step, and Back skips it.
 - Desktop: native buttons, visible focus outlines, 44 px minimum targets, modal focus trap, Escape and backdrop close, focus returns to the language button, `role="status"` for the status sentence, `role="alert"` for errors, `lang` updates with the locale, and `prefers-reduced-motion` disables any transitions.
 - Motion: no animation is defined. Focus, hover and active states are immediate color or underline changes.
 

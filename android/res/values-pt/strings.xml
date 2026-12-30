@@ -44,4 +44,15 @@
     <string name="notif_no_network">Porta %1$d · sem rede local</string>
     <string name="notif_no_network_big">Conecte o celular ao Wi-Fi ou ative o hotspot.</string>
     <string name="notif_stop">Parar</string>
+
+    <string name="tutorial_counter">PASSO %1$d DE %2$d</string>
+    <string name="tutorial_skip_desc">Pular guia</string>
+    <string name="tutorial_start_title">Inicie o proxy</string>
+    <string name="tutorial_start_body">Este botão inicia o proxy na porta 8080. Toque nele para continuar. Se o Android pedir permissão para notificações, toque em Permitir.</string>
+    <string name="tutorial_start_error">Não foi possível abrir a porta. Toque no botão para tentar novamente ou feche o guia com o X.</string>
+    <string name="tutorial_copy_title">Copie a configuração</string>
+    <string name="tutorial_copy_body">O proxy está ativo. Este botão copia as três linhas que o notebook precisa. Toque nele para continuar.</string>
+    <string name="tutorial_done_title">Tudo pronto</string>
+    <string name="tutorial_done_body">Cole o bloco copiado no terminal do notebook ou nas configurações de proxy dos seus apps, na mesma Wi-Fi. Você pode fechar o app: o proxy continua ativo. Para sessões longas, remova as restrições de bateria na linha Bateria.</string>
+    <string name="tutorial_done">Entendi</string>
 </resources>

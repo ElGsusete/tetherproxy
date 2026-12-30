@@ -2,13 +2,26 @@
 
 **Local HTTP/HTTPS proxy for Android and desktop.** Share your phone's or computer's connection with your laptop. No ads, no root, no bloat.
 
+[Read this in Spanish / Léelo en español](README.es.md)
+
+## Screenshots
+
+**Android:** main screen, first-run interactive guide and language picker.
+
 <p>
-  <img src="docs/app-en.png" width="260" alt="TetherProxy for Android, active state (English)">
-  &nbsp;&nbsp;
-  <img src="docs/app-es.png" width="260" alt="TetherProxy for Android, active state (Español)">
+  <img src="docs/app-es.png" width="200" alt="TetherProxy for Android, active state (Español)">
+  <img src="docs/app-en.png" width="200" alt="TetherProxy for Android, active state (English)">
+  <img src="docs/tutorial-es.png" width="200" alt="First-run interactive guide highlighting the Start proxy button">
+  <img src="docs/language-picker.png" width="200" alt="Language picker on Android">
 </p>
 
-[Read this in Spanish / Léelo en español](README.es.md)
+**Desktop:** local control panel and language dialog.
+
+<p>
+  <img src="docs/desktop-es.png" width="300" alt="TetherProxy for desktop, active state (Español)">
+  <img src="docs/desktop-en.png" width="300" alt="TetherProxy for desktop, active state (English)">
+  <img src="docs/desktop-language.png" width="300" alt="Language dialog on desktop">
+</p>
 
 ## What it does
 
@@ -16,11 +29,12 @@
 - Handles plain HTTP requests and HTTPS tunnels via `CONNECT`; it does not decrypt TLS.
 - **Android app:** foreground service with a notification and a **Stop** action, so the proxy keeps running with the screen off.
 - **Desktop app:** one Go executable with an embedded local panel. No Python, Node or runtime install needed.
+- **First-run interactive guide on Android:** the first time the app opens, the real controls are highlighted one at a time. Only the highlighted button (plus the close X) responds: you actually start the proxy and copy the configuration, and the guide advances as you do it. It is shown once and never again.
 - Shows the exact block to paste on the machine that will use the proxy (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`) with a working **Copy** action.
 - **5 languages**, switchable from the flag button: English (default), Español, Français, Deutsch, Português. The choice is remembered.
-- Dark Signal interface: one orange accent, a large status readout, a straight link strip and no card stacks.
+- Dark Signal interface: one orange accent, a large status readout, a straight link strip and no card stacks. On a 360x800 dp phone with 3-button navigation, the main screen fits without scrolling.
 - Power behaviour tuned for Android: traffic-driven wake lock, idle tunnel cleanup, no polling, no high-performance Wi-Fi lock.
-- A pure Python version is still included as a lightweight fallback for PCs.
+- A pure Python version is included as a lightweight fallback for PCs.
 
 ## Download
 
@@ -28,7 +42,7 @@ Grab files from [Releases](https://github.com/ElGsusete/tetherproxy/releases/lat
 
 | Platform | File in Releases | Notes |
 | --- | --- | --- |
-| Android 8.0+ | `TetherProxy.apk` | Signed with a local development key; signed builds can update over older versions from this repo. |
+| Android 8.0+ | `TetherProxy.apk` | Version 2.1 (versionCode 6). Signed with the same local key as 2.0 and 1.3. |
 | Windows x64 | `TetherProxy-desktop-windows-amd64.exe` | Portable single executable. |
 | Linux x64 | `TetherProxy-desktop-linux-amd64` | Mark as executable (`chmod +x`). |
 | macOS Intel | `TetherProxy-desktop-macos-amd64` | Unsigned build; allow it in Gatekeeper if prompted. |
@@ -36,21 +50,27 @@ Grab files from [Releases](https://github.com/ElGsusete/tetherproxy/releases/lat
 
 `SHA256SUMS.txt` is published with the release assets.
 
-<p>
-  <img src="docs/desktop-en.png" width="260" alt="TetherProxy for desktop, active state (English)">
-  &nbsp;&nbsp;
-  <img src="docs/desktop-es.png" width="260" alt="TetherProxy for desktop, active state (Español)">
-</p>
-
 ## Android (APK)
 
 Requirements: Android 8.0 or newer (API 26+).
 
-### Install
+### Install and update
 
 1. Copy `TetherProxy.apk` to the phone (USB, Downloads, Drive...).
 2. Open it and allow installing from that app if Android asks.
 3. Open **TetherProxy**.
+
+Installing 2.1 over 2.0 or 1.3 works as a normal update: same package, same signing key and a higher version code. Settings such as language and port are kept. After updating, the interactive guide appears once if it has not been seen on that install.
+
+### First-run interactive guide
+
+The first time the app opens, a coaching overlay dims the screen and leaves only the control you need highlighted with an orange outline:
+
+1. **Start proxy** is highlighted. Tap the real button to start the proxy. Other controls and the rest of the screen do not respond; only the button and the close X do. If Android asks for notification permission, allow it. When the service is running, the guide advances.
+2. **Copy** is highlighted. Tap the real Copy action; the configuration block is copied to the clipboard and the guide advances.
+3. The patch link is highlighted while the final tip explains how to paste the copied block on the laptop, that the proxy keeps running when you close the app, and where battery limits are removed. Tap **Got it** to finish.
+
+The close X (or the system Back button) skips the guide at any time. Finishing or skipping stores a local flag, so the guide never appears again. If the port cannot be opened in step 1, the tip shows the error and lets you tap the button again. At 200% font size the tip body scrolls while its button stays visible.
 
 ### Use it from your laptop (same Wi-Fi or hotspot)
 
@@ -69,21 +89,22 @@ Then:
    NO_PROXY=localhost,127.0.0.1
    ```
    The IP depends on your network (the phone's Wi-Fi IP; `192.168.43.1` on many hotspots). Always use the one shown in the app.
-4. On the laptop, edit `TetherProxy Laptop.cmd` with that IP and run it:
+4. On the laptop, use that address in your app or system proxy settings, or export it in a terminal:
    ```bat
-   @echo off
-   set "HTTP_PROXY=http://192.168.1.50:8080"
-   set "HTTPS_PROXY=http://192.168.1.50:8080"
-   set "NO_PROXY=localhost,127.0.0.1"
-   opencode
+   set HTTP_PROXY=http://192.168.1.50:8080
+   set HTTPS_PROXY=http://192.168.1.50:8080
+   set NO_PROXY=localhost,127.0.0.1
    ```
+   On macOS or Linux use `export` instead of `set`.
 5. To stop, tap **Stop proxy** in the app or **Stop** in the notification.
 
 ### Language selector
 
 Tap the flag button in the top-right corner to open the language sheet. The selected language is saved and updates the running notification.
 
-<img src="docs/language-picker.png" width="260" alt="Language picker on Android">
+### Layout and scrolling
+
+The main column was tightened in 2.1. On a 360x800 dp phone with 3-button navigation, all content from the top bar to the footer fits on screen and the ScrollView has nothing to scroll. It remains scrollable only when needed, for example at 200% font size or on shorter screens, and the overscroll glow is disabled.
 
 ### Battery and heat (Android)
 
@@ -99,7 +120,7 @@ Designed for long sessions with the screen locked:
 
 ## Desktop app (Go)
 
-The desktop app is a standalone executable for Windows, Linux and macOS. It embeds its local web panel and IBM Plex fonts, and it uses the same design, five languages and proxy limits as Android.
+The desktop app is a standalone executable for Windows, Linux and macOS. It embeds its local web panel and IBM Plex fonts, and uses the same design, five languages and proxy limits as Android.
 
 1. Download the file for your system from Releases and put it in any folder you can write to.
 2. Run it. A console window opens and your default browser loads the local panel.
@@ -112,10 +133,9 @@ Details:
 - The panel is served only on `127.0.0.1` on a random port with a random per-launch token. API calls require that token, so other devices on the LAN cannot control the desktop app.
 - Settings (`port` and `lang`) are stored in `tetherproxy.config.json` next to the executable. Delete the file to reset to defaults.
 - Flags: `-no-browser` prints the panel URL (`UI_URL=...`) instead of opening a browser, `-config <path>` selects another config file, `-host <address>` sets the proxy bind address (default `0.0.0.0`), and `-version` prints the version.
+- The 2.1 desktop builds keep the same panel and behaviour as 2.0; only the version label changed.
 - The desktop app has no Android-style wake locks; it relays with the same `CONNECT` handling, 64-connection cap and 10-minute idle timeout.
 - Builds are not code-signed. On Windows, SmartScreen may ask for confirmation. On macOS, right-click the file and choose Open if Gatekeeper blocks it. On Linux, run `chmod +x` once.
-
-<img src="docs/desktop-language.png" width="260" alt="Language dialog on desktop">
 
 ## PC (Python fallback)
 
@@ -127,7 +147,7 @@ python pc\proxy.py --host 0.0.0.0 --port 8080
 
 - `--host` defaults to `0.0.0.0` (all interfaces). Use a specific local IP if you prefer.
 - On Windows, allow port `8080` through the firewall when prompted.
-- On the laptop use `pc\TetherProxy Laptop.cmd` with the PC's IP. `pc\TetherProxy PC.cmd` is a ready-made Windows launcher (edit the IP inside if needed).
+- Point other devices at this PC's LAN IP and port `8080`, or use `127.0.0.1:8080` on the same machine.
 
 <p>
   <img src="docs/architecture.svg" width="680" alt="Laptop or app to TetherProxy on port 8080 to the internet">
@@ -151,7 +171,7 @@ $env:ANDROID_SDK_ROOT = "C:\path\to\android-sdk"
 powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 ```
 
-Output: `dist/TetherProxy.apk`.
+Output: `dist/TetherProxy.apk` (version 2.1, versionCode 6).
 
 Optional variables for signing with your own key:
 
@@ -180,14 +200,14 @@ Requirements: Go 1.22 or newer. The module uses only the standard library.
 cd desktop
 go vet ./...
 go test ./...
-go build -trimpath -ldflags "-s -w -X main.version=2.0" -o ..\dist\TetherProxy-desktop.exe .
+go build -trimpath -ldflags "-s -w -X main.version=2.1" -o ..\dist\TetherProxy-desktop.exe .
 ```
 
 Cross-compile from any system with `CGO_ENABLED=0` and `GOOS` / `GOARCH`, for example:
 
 ```powershell
 $env:CGO_ENABLED = "0"; $env:GOOS = "linux"; $env:GOARCH = "amd64"
-go build -trimpath -ldflags "-s -w -X main.version=2.0" -o ..\dist\TetherProxy-desktop-linux-amd64 .
+go build -trimpath -ldflags "-s -w -X main.version=2.1" -o ..\dist\TetherProxy-desktop-linux-amd64 .
 ```
 
 The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejection, the 64-connection cap with `503`, the idle timeout, malformed requests, config persistence, token-protected API routes, loopback-only UI, start/stop/quit and wildcard port conflicts.
@@ -197,7 +217,7 @@ The test suite covers plain HTTP proxying, `CONNECT` tunnels, self-loop rejectio
 `.github/workflows/ci.yml` builds and tests:
 
 - Android APK on Windows, runs the JVM proxy core against HTTPS, and uploads the APK artifact.
-- Desktop module on Ubuntu, Windows and macOS: `go vet`, `go test` and `go build`.
+- Desktop module on Ubuntu, Windows and macOS 15: `go vet`, `go test` and `go build`.
 
 ## Repository layout
 
@@ -211,21 +231,20 @@ tetherproxy/
 │   │   ├── LocaleHelper.java
 │   │   ├── SegmentBarView.java
 │   │   ├── LinkIndicatorView.java
-│   │   ├── ProxyServer.java        # pure Java HTTP/HTTPS proxy
-│   │   └── ProxyService.java       # foreground service + power logic
-│   ├── res/                        # layouts, drawables, icons, fonts, 5 locales
+│   │   ├── TutorialOverlay.java     # first-run spotlight coach marks
+│   │   ├── ProxyServer.java         # pure Java HTTP/HTTPS proxy
+│   │   └── ProxyService.java        # foreground service + power logic
+│   ├── res/                         # layouts, drawables, icons, fonts, 5 locales
 │   └── test/ProxyServerTest.java
 ├── desktop/
 │   ├── go.mod
-│   ├── main.go                     # flags, browser open, shutdown
-│   ├── app.go                      # proxy lifecycle + persisted settings
-│   ├── ui.go                       # loopback panel + token API
-│   ├── internal/proxy/             # proxy core + Go tests
-│   └── web/                        # embedded HTML, CSS, JS, flags, fonts
+│   ├── main.go                      # flags, browser open, shutdown
+│   ├── app.go                       # proxy lifecycle + persisted settings
+│   ├── ui.go                        # loopback panel + token API
+│   ├── internal/proxy/              # proxy core + Go tests
+│   └── web/                         # embedded HTML, CSS, JS, flags, fonts
 ├── pc/
-│   ├── proxy.py                    # Python fallback
-│   ├── TetherProxy PC.cmd
-│   └── TetherProxy Laptop.cmd
+│   └── proxy.py                     # Python fallback
 ├── .github/workflows/ci.yml
 ├── dist/TetherProxy.apk
 ├── docs/
@@ -249,14 +268,15 @@ tetherproxy/
 
 ## Tested
 
-- **Android 2.0, emulator API 35 (Android 15, x86_64):** fresh install, start/stop from the app, HTTP and HTTPS through the proxy, copy-to-clipboard, invalid port rejection, battery optimization screen, all five languages, persistence after force-stop, dialog open/close, and 200% system font scale with scrolling.
-- **Android power (2.0 final build):** no `TetherProxy:traffic` wake lock after 13 s idle; HTTPS request with the screen off returns 200; traffic still relays with the screen locked; stopping the service leaves 0 locks and 0 service records; the 65th simultaneous connection gets `HTTP/1.1 503 Service Unavailable`.
-- **Proxy core on desktop JVM:** HTTP, HTTPS, POST, concurrency, 64-connection limit, idle tunnel timeout and clean shutdown (previous release checks; Java core unchanged).
-- **Desktop Go tests:** `go test ./...` passes for both packages, including HTTP forwarding, `CONNECT` echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states and quit signalling.
-- **Desktop panel on Windows x64 with Chrome, 390x844 viewport:** start with a bad port and with a busy port (both show errors and recover), start on a free port, copy the exact config block, switch all five languages while running, reload and keep language, port and active state, stop, simulated network failure with Retry, loading state, 1280x800 and 320x568 layouts without horizontal overflow, and Quit app while running (process exits and port closes).
-- **Desktop proxy live traffic:** HTTP and HTTPS through `127.0.0.1` and through the LAN address both return 200.
-- **CI:** workflow definitions compile Android and test the Go module on Ubuntu, Windows and macOS; check the Actions tab for the latest run on your commit.
-- **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled locally and built by CI, not run on those systems here.
+- **Android 2.1, emulator API 35 (Android 15, x86_64), final build:** updated over 2.0 with settings kept; first-run interactive guide in all five languages; taps on dimmed controls are ignored; tapping the highlighted Start proxy button starts the service and advances to Copy; tapping the highlighted Copy action fills the clipboard and advances to the final tip; Got it closes the guide, marks it as seen and never shows it again; the X button and system Back also skip and store the flag. At 200% font size the tip fits or scrolls internally and the guide completes.
+- **Android layout:** at 360x800 dp with 3-button navigation, the main screen has no scrollable node and the whole content including footer fits; the interactive guide and tooltip fit there too. The main ScrollView remains available for larger fonts and shorter screens.
+- **Android power and limits (2.1, screen-off smoke + 2.0 build checks):** no `TetherProxy:traffic` wake lock after 13 s idle; HTTPS request with the screen off returns 200; after stopping, 0 locks and 0 service records; the 65th simultaneous connection gets `HTTP/1.1 503 Service Unavailable`; HTTP and HTTPS through the proxy return 200. Start/stop, invalid port, battery settings screen, language switching and persistence were also checked on the final build.
+- **Proxy core on desktop JVM:** HTTP, HTTPS, POST, concurrency, 64-connection limit, idle tunnel timeout and clean shutdown (Java core unchanged from 1.3).
+- **Desktop Go tests:** `go test ./...` passes for both packages, including HTTP forwarding, `CONNECT` echo, connection limit with slot reuse, idle timeout, self-loop rejection, malformed requests, config round-trip, token auth, error states, wildcard port conflicts and quit signalling.
+- **Desktop 2.1 release on Windows x64 with Chrome, 390x844 viewport:** start/stop, exact config block copied to the clipboard, switch to Spanish while running, language dialog, copy feedback and Quit app; panel screenshots refreshed from this build. Hidden panel API, loopback-only binding and the 2.0 click-through checks (invalid port, busy port, loading, simulated network error with Retry, keyboard focus cycle, 1280x800 and 320x568 layouts) remain covered by the Go suite and the unchanged panel code.
+- **Desktop proxy traffic:** HTTP and HTTPS through `127.0.0.1` and through the LAN address both return 200 (2.0 and 2.1 builds).
+- **CI:** workflow builds Android and tests the Go module on Ubuntu, Windows and macOS 15; see the Actions tab for the latest run.
+- **Not tested:** physical Android phone, real Doze or vendors that restrict background services; Linux and macOS desktop binaries are cross-compiled and built in CI, not run on those systems here.
 
 ## License
 

@@ -44,4 +44,15 @@
     <string name="notif_no_network">Puerto %1$d · sin red local</string>
     <string name="notif_no_network_big">Conecta el móvil a una Wi-Fi o activa el hotspot.</string>
     <string name="notif_stop">Detener</string>
+
+    <string name="tutorial_counter">PASO %1$d DE %2$d</string>
+    <string name="tutorial_skip_desc">Saltar guía</string>
+    <string name="tutorial_start_title">Activa el proxy</string>
+    <string name="tutorial_start_body">Este botón arranca el proxy en el puerto 8080. Púlsalo para continuar. Si Android pide permiso para notificaciones, pulsa «Permitir».</string>
+    <string name="tutorial_start_error">No se pudo abrir el puerto. Pulsa el botón para reintentar o cierra la guía con la X.</string>
+    <string name="tutorial_copy_title">Copia la configuración</string>
+    <string name="tutorial_copy_body">El proxy ya está activo. Este botón copia las tres líneas que necesita el portátil. Púlsalo para continuar.</string>
+    <string name="tutorial_done_title">Ya está listo</string>
+    <string name="tutorial_done_body">Pega el bloque copiado en la terminal del portátil o en los ajustes de proxy de tus apps, en la misma Wi-Fi. Puedes cerrar la app: el proxy sigue activo. Para sesiones largas, quita el ahorro de batería en la fila Batería.</string>
+    <string name="tutorial_done">Entendido</string>
 </resources>
